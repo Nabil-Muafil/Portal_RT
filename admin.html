@@ -16,7 +16,9 @@
     <!-- Sidebar Admin -->
     <aside class="sidebar" id="sidebar">
       <div class="sidebar-header">
-        <div class="brand-logo">ADM</div>
+        <button type="button" class="brand-logo" id="sidebarCloseBtn" aria-label="Tutup Menu" style="border:none; cursor:pointer;">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
         <div class="brand-text">
           <h1>Panel Admin RT</h1>
           <span>RT 01 RW 06 • Tunggorono</span>
@@ -41,7 +43,7 @@
         </button>
         <button class="nav-item" data-page="event">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-          <span>Kelola Event Terdekat</span>
+          <span>Kelola Acara Terdekat</span>
         </button>
         <button class="nav-item" data-page="ronda">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
@@ -232,15 +234,15 @@
           </div>
         </section>
 
-        <!-- 3B. KELOLA EVENT TERDEKAT -->
+        <!-- 3B. KELOLA ACARA TERDEKAT -->
         <section class="page-section" id="page-event">
           <div class="card">
             <div class="card-header">
               <div>
-                <div class="card-title">Kelola Event Terdekat</div>
+                <div class="card-title">Kelola Acara Terdekat</div>
                 <div class="card-subtitle">Atur agenda acara terdekat untuk tampil di beranda warga</div>
               </div>
-              <button class="btn btn-primary" id="btnTambahEvent">+ Tambah Event</button>
+              <button class="btn btn-primary" id="btnTambahEvent">+ Tambah Acara</button>
             </div>
             <div class="card-body">
               <div class="feed-list" id="listEvents"></div>
@@ -423,6 +425,10 @@
           </div>
         </section>
       </main>
+
+      <footer class="site-footer">
+        &copy; 2026 Panel Admin RT 01 RW 06 • Kelurahan Tunggorono
+      </footer>
     </div>
   </div>
 
@@ -584,11 +590,11 @@
     </div>
   </div>
 
-  <!-- MODAL EVENT TERDEKAT -->
+  <!-- MODAL ACARA TERDEKAT -->
   <div class="modal-backdrop" id="modalEvent">
     <div class="modal">
       <div class="modal-header">
-        <h3 id="modalEventTitle">Tambah Event Terdekat</h3>
+        <h3 id="modalEventTitle">Tambah Acara Terdekat</h3>
         <button class="modal-close" data-close="modalEvent">&times;</button>
       </div>
       <form id="formEvent">
@@ -596,7 +602,7 @@
           <input type="hidden" id="eventId" />
           <div class="form-grid">
             <div class="form-group full">
-              <label for="eventNama">Nama Event / Kegiatan *</label>
+              <label for="eventNama">Nama Acara / Kegiatan *</label>
               <input type="text" id="eventNama" class="input-control" required />
             </div>
             <div class="form-group">
@@ -619,7 +625,7 @@
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline" data-close="modalEvent">Batal</button>
-          <button type="submit" class="btn btn-primary">Simpan Event</button>
+          <button type="submit" class="btn btn-primary">Simpan Acara</button>
         </div>
       </form>
     </div>

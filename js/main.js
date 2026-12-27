@@ -20,7 +20,7 @@ const PAGE_META = {
     subtitle: 'Informasi dan pemberitahuan terbaru untuk warga RT 01 RW 06',
   },
   event: {
-    title: 'Event Terdekat',
+    title: 'Acara Terdekat',
     subtitle: 'Jadwal kegiatan dan agenda warga dalam waktu dekat',
   },
   ronda: {
@@ -131,16 +131,16 @@ function renderDashboard() {
     </div>
   `).join('') || '<div class="empty-state">Belum ada pengumuman aktif.</div>';
 
-  // Event Terdekat (simple: judul saja + tombol Lihat Event)
+  // Acara Terdekat (simple: judul saja + tombol Lihat Acara)
   const sortedEvents = [...(state.events || [])]
     .filter((ev) => isUpcomingOrToday(ev.tanggal))
     .sort((a, b) => a.tanggal.localeCompare(b.tanggal));
   document.getElementById('dashboardEvents').innerHTML = sortedEvents.slice(0, 3).map((ev) => `
     <div class="feed-item" style="flex-direction:row; align-items:center; justify-content:space-between; gap:0.75rem;">
       <span class="feed-item-title">${escapeHtml(ev.nama)}</span>
-      <button class="btn btn-outline btn-sm" onclick="showDetailEvent(${ev.id})">Lihat Event</button>
+      <button class="btn btn-outline btn-sm" onclick="showDetailEvent(${ev.id})">Lihat Acara</button>
     </div>
-  `).join('') || '<div class="empty-state">Belum ada event terdekat.</div>';
+  `).join('') || '<div class="empty-state">Belum ada acara terdekat.</div>';
 
   // Demografi & Iuran
   const activeMonth = 'Desember 2026';
@@ -386,7 +386,7 @@ function renderKegiatan() {
       <div class="feed-item-meta">${escapeHtml(ev.waktu)} • ${escapeHtml(ev.lokasi)}</div>
       <div style="font-size:0.9rem; color:#334155;">${escapeHtml(ev.keterangan)}</div>
     </div>
-  `).join('') || '<div class="empty-state">Belum ada event terdekat.</div>';
+  `).join('') || '<div class="empty-state">Belum ada acara terdekat.</div>';
 
   const hariNames = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
   const todayName = hariNames[new Date().getDay()];
@@ -494,7 +494,7 @@ window.showDetailPengumuman = function (id) {
 window.showDetailEvent = function (id) {
   const ev = (state.events || []).find((item) => item.id === id);
   if (!ev) return;
-  document.getElementById('modalDetailTitle').textContent = 'Detail Event Terdekat';
+  document.getElementById('modalDetailTitle').textContent = 'Detail Acara Terdekat';
   document.getElementById('modalDetailBody').innerHTML = `
     <div style="display:flex; flex-direction:column; gap:0.75rem;">
       <div>
@@ -534,7 +534,7 @@ window.previewSurat = function (id) {
     <p>Demikian surat pengantar/keterangan ini dibuat dengan sebenarnya agar dapat dipergunakan sebagaimana mestinya.</p>
     <div class="surat-sign">
       <div class="surat-sign-box">
-        <div>Tunggorono, ${formatTanggal(s.tanggal)}</div>
+        <div>Jombang, ${formatTanggalPanjang(s.tanggal)}</div>
         <div>Ketua RT 01 RW 06</div>
         <div style="height:64px;"></div>
         <div><strong><u>Budi Santoso</u></strong></div>
@@ -561,6 +561,10 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('sidebarOverlay').classList.toggle('open');
   });
   document.getElementById('sidebarOverlay').addEventListener('click', () => {
+    document.getElementById('sidebar').classList.remove('open');
+    document.getElementById('sidebarOverlay').classList.remove('open');
+  });
+  document.getElementById('sidebarCloseBtn').addEventListener('click', () => {
     document.getElementById('sidebar').classList.remove('open');
     document.getElementById('sidebarOverlay').classList.remove('open');
   });

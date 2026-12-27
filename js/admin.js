@@ -7,7 +7,7 @@ const ADMIN_META = {
   dashboard: { title: 'Ringkasan Admin', subtitle: 'Pusat kendali pengurus RT 01 RW 06 Kelurahan Tunggorono' },
   keuangan: { title: 'Kelola Kas & Iuran', subtitle: 'Catat transaksi kas dan kelola iuran bulanan per KK' },
   pengumuman: { title: 'Kelola Pengumuman', subtitle: 'Publikasikan informasi resmi ke Portal Warga' },
-  event: { title: 'Kelola Event Terdekat', subtitle: 'Atur agenda kegiatan dan acara terdekat warga' },
+  event: { title: 'Kelola Acara Terdekat', subtitle: 'Atur agenda kegiatan dan acara terdekat warga' },
   ronda: { title: 'Atur Jadwal Ronda', subtitle: 'Kelola daftar petugas Siskamling Senin sampai Minggu' },
   surat: { title: 'Surat Menyurat', subtitle: 'Proses permohonan surat warga, ubah status, dan cetak surat' },
   warga: { title: 'Kelola Data Warga', subtitle: 'Tambah, edit, hapus, dan ekspor database warga RT 01 RW 06' },
@@ -62,7 +62,7 @@ function renderDashboard() {
       <div class="stat-icon amber">SRT</div>
     </div>
     <div class="stat-card">
-      <div><div class="stat-label">Aduan Belum Selesai</div><div class="stat-value">${openLaporan} Laporan</div><div class="stat-sub">${(state.events || []).length} event terdekat aktif</div></div>
+      <div><div class="stat-label">Aduan Belum Selesai</div><div class="stat-value">${openLaporan} Laporan</div><div class="stat-sub">${(state.events || []).length} acara terdekat aktif</div></div>
       <div class="stat-icon blue">ADU</div>
     </div>
   `;
@@ -196,7 +196,7 @@ function renderPengumumanDanEvent() {
       <div class="feed-item-meta">${escapeHtml(ev.waktu)} • ${escapeHtml(ev.lokasi)}</div>
       <div style="font-size:0.9rem; color:#334155;">${escapeHtml(ev.keterangan)}</div>
     </div>
-  `).join('') || '<div class="empty-state">Belum ada event terdekat aktif.</div>';
+  `).join('') || '<div class="empty-state">Belum ada acara terdekat aktif.</div>';
 }
 
 function renderRonda() {
@@ -453,7 +453,7 @@ window.deletePengumuman = function (id) {
 window.editEvent = function (id) {
   const ev = (state.events || []).find((item) => item.id === id);
   if (!ev) return;
-  document.getElementById('modalEventTitle').textContent = 'Edit Event Terdekat';
+  document.getElementById('modalEventTitle').textContent = 'Edit Acara Terdekat';
   document.getElementById('eventId').value = ev.id;
   document.getElementById('eventNama').value = ev.nama;
   document.getElementById('eventTanggal').value = ev.tanggal;
@@ -465,7 +465,7 @@ window.editEvent = function (id) {
 
 window.deleteEvent = function (id) {
   if (!state.events) return;
-  deleteWithUndo(state.events, id, 'Event', () => {
+  deleteWithUndo(state.events, id, 'Acara', () => {
     saveState(state);
     renderAll();
   });
@@ -520,7 +520,7 @@ window.previewSurat = function (id) {
     <p>Demikian surat pengantar/keterangan ini dibuat dengan sebenarnya agar dapat dipergunakan sebagaimana mestinya.</p>
     <div class="surat-sign">
       <div class="surat-sign-box">
-        <div>Tunggorono, ${formatTanggal(s.tanggal)}</div>
+        <div>Jombang, ${formatTanggalPanjang(s.tanggal)}</div>
         <div>Ketua RT 01 RW 06</div>
         <div style="height:64px;"></div>
         <div><strong><u>Budi Santoso</u></strong></div>
@@ -617,6 +617,10 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('sidebar').classList.remove('open');
     document.getElementById('sidebarOverlay').classList.remove('open');
   });
+  document.getElementById('sidebarCloseBtn').addEventListener('click', () => {
+    document.getElementById('sidebar').classList.remove('open');
+    document.getElementById('sidebarOverlay').classList.remove('open');
+  });
 
   document.querySelectorAll('[data-close]').forEach((btn) => {
     btn.addEventListener('click', () => closeModal(btn.dataset.close));
@@ -688,7 +692,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btnTambahEvent').addEventListener('click', () => {
     document.getElementById('formEvent').reset();
     document.getElementById('eventId').value = '';
-    document.getElementById('modalEventTitle').textContent = 'Tambah Event Terdekat';
+    document.getElementById('modalEventTitle').textContent = 'Tambah Acara Terdekat';
     document.getElementById('eventTanggal').value = getTodayLocalISO();
     openModal('modalEvent');
   });
@@ -810,10 +814,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if (idVal) {
       const idx = state.events.findIndex((ev) => ev.id === Number(idVal));
       if (idx !== -1) state.events[idx] = payload;
-      showToast('Event terdekat berhasil diperbarui.');
+      showToast('Acara terdekat berhasil diperbarui.');
     } else {
       state.events.push(payload);
-      showToast('Event terdekat berhasil ditambahkan.');
+      showToast('Acara terdekat berhasil ditambahkan.');
     }
     saveState(state);
     closeModal('modalEvent');

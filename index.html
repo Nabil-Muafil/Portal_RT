@@ -32,7 +32,9 @@
     <!-- Sidebar / Hamburger Menu -->
     <aside class="sidebar" id="sidebar">
       <div class="sidebar-header">
-        <div class="brand-logo">RT</div>
+        <button type="button" class="brand-logo" id="sidebarCloseBtn" aria-label="Tutup Menu" style="border:none; cursor:pointer;">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
         <div class="brand-text">
           <h1>RT 01 / RW 06</h1>
           <span>Kelurahan Tunggorono</span>
@@ -67,7 +69,7 @@
         </button>
         <button class="nav-item" data-page="event">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-          <span>Event Terdekat</span>
+          <span>Acara Terdekat</span>
         </button>
         <button class="nav-item" data-page="ronda">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
@@ -139,10 +141,10 @@
             <div class="card">
               <div class="card-header">
                 <div>
-                  <div class="card-title">Event Terdekat</div>
+                  <div class="card-title">Acara Terdekat</div>
                   <div class="card-subtitle">Agenda kegiatan warga dalam waktu dekat</div>
                 </div>
-                <button class="btn btn-outline btn-sm" onclick="navigateTo('event')">Semua Event</button>
+                <button class="btn btn-outline btn-sm" onclick="navigateTo('event')">Semua Acara</button>
               </div>
               <div class="card-body">
                 <div class="feed-list" id="dashboardEvents"></div>
@@ -346,12 +348,12 @@
           </div>
         </section>
 
-        <!-- 6. EVENT TERDEKAT -->
+        <!-- 6. ACARA TERDEKAT -->
         <section class="page-section" id="page-event">
           <div class="card">
             <div class="card-header">
               <div>
-                <div class="card-title">Event & Agenda Terdekat</div>
+                <div class="card-title">Acara & Agenda Terdekat</div>
                 <div class="card-subtitle">Jadwal kegiatan warga di lingkungan RT 01 RW 06</div>
               </div>
             </div>
@@ -446,6 +448,10 @@
           </div>
         </section>
       </main>
+
+      <footer class="site-footer">
+        &copy; 2026 Portal Warga RT 01 RW 06 • Kelurahan Tunggorono
+      </footer>
     </div>
   </div>
 

@@ -368,10 +368,10 @@ button, input, select, textarea {
 }
 
 .topbar {
-  height: var(--topbar-height);
+  min-height: var(--topbar-height);
   background: var(--surface);
   border-bottom: 1px solid var(--border);
-  padding: 0 1.75rem;
+  padding: max(0.6rem, env(safe-area-inset-top)) 1.75rem 0.6rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -428,10 +428,20 @@ button, input, select, textarea {
 }
 
 .content-area {
-  padding: 1.5rem 1.75rem 2.5rem;
+  flex: 1;
+  padding: 2rem 1.75rem 2rem;
   max-width: 1400px;
   width: 100%;
   margin: 0 auto;
+}
+
+.site-footer {
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  padding: 1rem 1.75rem;
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--text-muted);
 }
 
 .page-section {
@@ -1229,6 +1239,9 @@ tbody tr:last-child td {
   .sidebar-overlay.open {
     display: block;
   }
+  .sidebar .brand-logo {
+    cursor: pointer;
+  }
   .main-wrapper {
     margin-left: 0;
   }
@@ -1251,10 +1264,10 @@ tbody tr:last-child td {
     grid-template-columns: 1fr;
   }
   .content-area {
-    padding: 1rem;
+    padding: 1.5rem 1rem 1.5rem;
   }
   .topbar {
-    padding: 0 1rem;
+    padding: max(0.75rem, env(safe-area-inset-top)) 1rem 0.75rem;
   }
 }
 
