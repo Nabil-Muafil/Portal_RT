@@ -906,4 +906,51 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   renderAll();
   await refreshPublicData();
+  setupRealtimeUpdates();
 });
+
+let publicRealtimeChannel = null;
+
+function setupRealtimeUpdates() {
+  if (typeof sb === 'undefined' || publicRealtimeChannel) return;
+
+  let reloadTimer = null;
+  const refreshSoon = () => {
+    clearTimeout(reloadTimer);
+    reloadTimer = setTimeout(async () => {
+      try {
+        await refreshPublicData();
+      } catch (err) {
+        console.warn('Gagal menyegarkan data realtime:', err);
+      }
+    }, 400);
+  };
+
+  const publicTables = [
+    'pengaturan',
+    'kas',
+    'iuran',
+    'pengumuman',
+    'events',
+    'laporan',
+    'ronda',
+    'pengurus',
+    'kontak_darurat',
+    'inventaris',
+    'kematian',
+  ];
+
+  let channel = sb.channel('portal-rt-public');
+  publicTables.forEach((table) => {
+    channel = channel.on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table },
+      refreshSoon
+    );
+  });
+
+  publicRealtimeChannel = channel.subscribe();
+  window.addEventListener('beforeunload', () => {
+    if (publicRealtimeChannel) sb.removeChannel(publicRealtimeChannel);
+  });
+}

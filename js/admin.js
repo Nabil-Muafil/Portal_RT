@@ -1449,4 +1449,53 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   await refreshAdminData();
+  setupAdminRealtimeUpdates();
 });
+
+let adminRealtimeChannel = null;
+
+function setupAdminRealtimeUpdates() {
+  if (typeof sb === 'undefined' || adminRealtimeChannel) return;
+
+  let reloadTimer = null;
+  const refreshSoon = () => {
+    clearTimeout(reloadTimer);
+    reloadTimer = setTimeout(async () => {
+      try {
+        await refreshAdminData();
+      } catch (err) {
+        console.warn('Gagal menyegarkan data realtime admin:', err);
+      }
+    }, 400);
+  };
+
+  const adminTables = [
+    'pengaturan',
+    'warga',
+    'kas',
+    'iuran',
+    'surat',
+    'pengumuman',
+    'events',
+    'laporan',
+    'ronda',
+    'pengurus',
+    'kontak_darurat',
+    'inventaris',
+    'kematian',
+  ];
+
+  let channel = sb.channel('portal-rt-admin');
+  adminTables.forEach((table) => {
+    channel = channel.on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table },
+      refreshSoon
+    );
+  });
+
+  adminRealtimeChannel = channel.subscribe();
+  window.addEventListener('beforeunload', () => {
+    if (adminRealtimeChannel) sb.removeChannel(adminRealtimeChannel);
+  });
+}
