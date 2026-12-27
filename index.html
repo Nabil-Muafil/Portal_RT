@@ -176,7 +176,7 @@
             <div class="card-header">
               <div>
                 <div class="card-title">Direktori Warga RT 01 RW 06</div>
-                <div class="card-subtitle">Pencarian daftar warga (perubahan data hanya melalui Panel Admin)</div>
+                <div class="card-subtitle">Menampilkan daftar Kepala Keluarga. Klik baris untuk melihat anggota keluarga & NIK.</div>
               </div>
             </div>
             <div class="card-body">
@@ -199,11 +199,11 @@
                 <table>
                   <thead>
                     <tr>
-                      <th>Nama Warga</th>
-                      <th>Hubungan Keluarga</th>
+                      <th>Kepala Keluarga</th>
                       <th>L/P</th>
                       <th>Alamat / Blok</th>
                       <th>Status Tinggal</th>
+                      <th>Anggota</th>
                     </tr>
                   </thead>
                   <tbody id="tbodyWarga"></tbody>
@@ -415,6 +415,20 @@
           </div>
         </section>
       </main>
+    </div>
+  </div>
+
+  <!-- MODAL ANGGOTA KELUARGA -->
+  <div class="modal-backdrop" id="modalAnggotaKeluarga">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3 id="modalKeluargaTitle">Anggota Keluarga</h3>
+        <button class="modal-close" data-close="modalAnggotaKeluarga">&times;</button>
+      </div>
+      <div class="modal-body" id="modalKeluargaBody"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close="modalAnggotaKeluarga">Tutup</button>
+      </div>
     </div>
   </div>
 

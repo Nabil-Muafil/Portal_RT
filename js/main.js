@@ -200,6 +200,7 @@ function renderWarga() {
   const genderFilter = document.getElementById('filterGenderWarga').value;
 
   const filtered = state.warga.filter((w) => {
+    if (w.hubungan !== 'Kepala Keluarga') return false;
     const matchQ = !q || [w.nama, w.alamat].some((v) => v.toLowerCase().includes(q));
     const matchStatus = !statusFilter || w.status === statusFilter;
     const matchGender = !genderFilter || w.gender === genderFilter;
@@ -208,20 +209,62 @@ function renderWarga() {
 
   const tbody = document.getElementById('tbodyWarga');
   if (!filtered.length) {
-    tbody.innerHTML = '<tr><td colspan="5" class="empty-state">Tidak ada data warga yang cocok.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="5" class="empty-state">Tidak ada data kepala keluarga yang cocok.</td></tr>';
     return;
   }
 
-  tbody.innerHTML = filtered.map((w) => `
-    <tr>
-      <td style="font-weight:700;">${escapeHtml(w.nama)}</td>
-      <td>${escapeHtml(w.hubungan)}</td>
-      <td>${w.gender === 'Laki-laki' ? 'L' : 'P'}</td>
-      <td>${escapeHtml(w.alamat)}</td>
-      <td><span class="badge ${w.status === 'Tetap' ? 'badge-teal' : 'badge-warning'}">${escapeHtml(w.status)}</span></td>
-    </tr>
-  `).join('');
+  tbody.innerHTML = filtered.map((w) => {
+    const jumlahAnggota = state.warga.filter((a) => a.kk === w.kk).length;
+    return `
+      <tr style="cursor:pointer;" onclick="showAnggotaKeluarga('${escapeHtml(w.kk)}')" title="Klik untuk melihat anggota keluarga">
+        <td style="font-weight:700;">${escapeHtml(w.nama)}</td>
+        <td>${w.gender === 'Laki-laki' ? 'L' : 'P'}</td>
+        <td>${escapeHtml(w.alamat)}</td>
+        <td><span class="badge ${w.status === 'Tetap' ? 'badge-teal' : 'badge-warning'}">${escapeHtml(w.status)}</span></td>
+        <td><span class="badge badge-info">${jumlahAnggota} Orang</span></td>
+      </tr>
+    `;
+  }).join('');
 }
+
+window.showAnggotaKeluarga = function (kk) {
+  const anggota = state.warga.filter((w) => w.kk === kk);
+  if (!anggota.length) return;
+  const kepala = anggota.find((w) => w.hubungan === 'Kepala Keluarga') || anggota[0];
+
+  document.getElementById('modalKeluargaTitle').textContent = `Keluarga ${kepala.nama}`;
+  document.getElementById('modalKeluargaBody').innerHTML = `
+    <div style="margin-bottom:1rem; font-size:0.86rem; color:var(--text-muted);">
+      <div><strong>No. KK:</strong> ${escapeHtml(kk)}</div>
+      <div><strong>Alamat:</strong> ${escapeHtml(kepala.alamat)}</div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Nama Lengkap</th>
+            <th>NIK</th>
+            <th>Hubungan</th>
+            <th>L/P</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${anggota.map((a) => `
+            <tr>
+              <td style="font-weight:700;">${escapeHtml(a.nama)}</td>
+              <td><code>${escapeHtml(a.nik)}</code></td>
+              <td>${escapeHtml(a.hubungan)}</td>
+              <td>${a.gender === 'Laki-laki' ? 'L' : 'P'}</td>
+              <td><span class="badge ${a.status === 'Tetap' ? 'badge-teal' : 'badge-warning'}">${escapeHtml(a.status)}</span></td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+  openModal('modalAnggotaKeluarga');
+};
 
 function renderKeuangan() {
   const { masuk, keluar, saldo } = getSaldoKas(state);
