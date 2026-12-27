@@ -9,6 +9,15 @@ const BULAN_LIST = [
   'September 2026', 'Oktober 2026', 'November 2026', 'Desember 2026',
 ];
 
+const RONDA_DAYS = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+
+function getRondaWithPlaceholders(rondaList) {
+  return RONDA_DAYS.map((hari) => {
+    const found = (rondaList || []).find((r) => r.hari === hari);
+    return found || { id: null, hari, petugas: [] };
+  });
+}
+
 function getEmptyState() {
   return {
     iuranNominal: IURAN_NOMINAL,
@@ -25,7 +34,15 @@ function getEmptyState() {
     inventaris: [],
     kematian: [],
     admins: [],
-    statistikWarga: { total_warga: 0, total_kk: 0 },
+    statistikWarga: {
+      total_warga: 0,
+      total_kk: 0,
+      laki: 0,
+      perempuan: 0,
+      tetap: 0,
+      kontrak: 0,
+    },
+    direktoriWarga: [],
   };
 }
 
@@ -186,6 +203,7 @@ async function fetchPublicState() {
     inventarisRows,
     kematianRows,
     statistikWargaRes,
+    direktoriWargaRows,
   ] = await Promise.all([
     safeQuery(() => sb.from('pengaturan').select('*').eq('key', 'iuran_nominal'), []),
     safeQuery(() => sb.from('kas').select('*').order('tanggal', { ascending: false }).order('id', { ascending: false }), []),
@@ -199,6 +217,7 @@ async function fetchPublicState() {
     safeQuery(() => sb.from('inventaris').select('*').order('id', { ascending: false }), []),
     safeQuery(() => sb.from('kematian').select('*').order('tanggal', { ascending: false }), []),
     safeQuery(() => sb.rpc('get_statistik_warga'), null),
+    safeQuery(() => sb.rpc('get_direktori_warga'), []),
   ]);
 
   if (pengaturanRows.length > 0 && pengaturanRows[0].value) {
@@ -218,8 +237,13 @@ async function fetchPublicState() {
     next.statistikWarga = {
       total_warga: Number(statistikWargaRes.total_warga || 0),
       total_kk: Number(statistikWargaRes.total_kk || 0),
+      laki: Number(statistikWargaRes.laki || 0),
+      perempuan: Number(statistikWargaRes.perempuan || 0),
+      tetap: Number(statistikWargaRes.tetap || 0),
+      kontrak: Number(statistikWargaRes.kontrak || 0),
     };
   }
+  next.direktoriWarga = Array.isArray(direktoriWargaRows) ? direktoriWargaRows : [];
 
   return next;
 }

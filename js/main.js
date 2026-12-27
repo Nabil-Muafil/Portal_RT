@@ -80,20 +80,28 @@ function renderDashboard() {
   const { saldo } = getSaldoKas(state);
   const mySurat = getMySuratHistory();
   const pendingSurat = mySurat.filter((s) => s.status !== 'Selesai').length;
-  const laki = state.warga.filter((w) => w.gender === 'Laki-laki').length;
-  const perempuan = state.warga.length - laki;
-  const tetap = state.warga.filter((w) => w.status === 'Tetap').length;
-  const kontrak = state.warga.length - tetap;
-
-  const totalWarga = state.warga.length || Number(state.statistikWarga?.total_warga || 0);
-  const totalKKCount = kkList.length || Number(state.statistikWarga?.total_kk || 0);
+  const stats = state.statistikWarga || {};
+  const totalWarga = state.warga.length || Number(stats.total_warga || 0);
+  const totalKKCount = kkList.length || Number(stats.total_kk || 0);
+  const laki = state.warga.length
+    ? state.warga.filter((w) => w.gender === 'Laki-laki').length
+    : Number(stats.laki || 0);
+  const perempuan = state.warga.length
+    ? state.warga.length - laki
+    : Number(stats.perempuan || 0);
+  const tetap = state.warga.length
+    ? state.warga.filter((w) => w.status === 'Tetap').length
+    : Number(stats.tetap || 0);
+  const kontrak = state.warga.length
+    ? state.warga.length - tetap
+    : Number(stats.kontrak || 0);
 
   document.getElementById('dashboardStats').innerHTML = `
     <div class="stat-card">
       <div>
         <div class="stat-label">Total Warga Terdata</div>
         <div class="stat-value">${totalWarga} Jiwa</div>
-        <div class="stat-sub">${state.warga.length ? `${laki} Laki-laki • ${perempuan} Perempuan` : 'Total penduduk RT 01 RW 06'}</div>
+        <div class="stat-sub">${totalWarga ? `${laki} Laki-laki • ${perempuan} Perempuan` : 'Total penduduk RT 01 RW 06'}</div>
       </div>
       <div class="stat-icon teal">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
@@ -103,7 +111,7 @@ function renderDashboard() {
       <div>
         <div class="stat-label">Kepala Keluarga (KK)</div>
         <div class="stat-value">${totalKKCount} KK</div>
-        <div class="stat-sub">${kkList.length ? `${tetap} Tetap • ${kontrak} Kontrak` : 'Total kartu keluarga terdata'}</div>
+        <div class="stat-sub">${totalKKCount ? `${tetap} Tetap • ${kontrak} Kontrak` : 'Total kartu keluarga terdata'}</div>
       </div>
       <div class="stat-icon blue">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
@@ -156,8 +164,8 @@ function renderDashboard() {
   const paidKK = (state.iuran[activeMonth] || []).length;
   const totalKK = totalKKCount || paidKK || 1;
   const pctIuran = Math.min(100, Math.round((paidKK / totalKK) * 100));
-  const pctLaki = state.warga.length ? Math.round((laki / state.warga.length) * 100) : 0;
-  const pctTetap = state.warga.length ? Math.round((tetap / state.warga.length) * 100) : 0;
+  const pctLaki = totalWarga ? Math.round((laki / totalWarga) * 100) : 0;
+  const pctTetap = totalWarga ? Math.round((tetap / totalWarga) * 100) : 0;
 
   document.getElementById('dashboardDemografi').innerHTML = `
     <div style="display:flex; flex-direction:column; gap:1.1rem;">
@@ -171,14 +179,14 @@ function renderDashboard() {
       <div>
         <div style="display:flex; justify-content:space-between; font-size:0.85rem; font-weight:600;">
           <span>Komposisi Gender (Laki-laki vs Perempuan)</span>
-          <span>${state.warga.length ? `${pctLaki}% / ${100 - pctLaki}%` : 'Khusus Admin'}</span>
+          <span>${totalWarga ? `${pctLaki}% / ${100 - pctLaki}%` : 'Belum ada data'}</span>
         </div>
         <div class="bar-track"><div class="bar-fill" style="width:${pctLaki}%; background:#2563eb;"></div></div>
       </div>
       <div>
         <div style="display:flex; justify-content:space-between; font-size:0.85rem; font-weight:600;">
           <span>Status Warga Tetap</span>
-          <span>${state.warga.length ? `${tetap} dari ${state.warga.length} jiwa (${pctTetap}%)` : 'Khusus Admin'}</span>
+          <span>${totalWarga ? `${tetap} dari ${totalWarga} jiwa (${pctTetap}%)` : 'Belum ada data'}</span>
         </div>
         <div class="bar-track"><div class="bar-fill" style="width:${pctTetap}%; background:#16a34a;"></div></div>
       </div>
@@ -186,29 +194,44 @@ function renderDashboard() {
   `;
 
   // Ronda hari ini
-  const hariNames = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-  const todayName = hariNames[new Date().getDay()];
+  const todayName = RONDA_DAYS[new Date().getDay()];
   document.getElementById('rondaTodayLabel').textContent = `Jadwal Malam ${todayName} (22.00 - 04.00 WIB)`;
-  const todayRonda = state.ronda.find((r) => r.hari === todayName) || state.ronda[0];
-  document.getElementById('dashboardRonda').innerHTML = todayRonda
-    ? `
-      <div class="ronda-card today">
-        <div class="ronda-day">
-          <span>Malam ${escapeHtml(todayRonda.hari)}</span>
-          <span class="badge badge-teal">Hari Ini</span>
-        </div>
-        <ul class="ronda-members">
-          ${todayRonda.petugas.map((p) => `<li>• ${escapeHtml(p)}</li>`).join('')}
-        </ul>
+  const rondaList = getRondaWithPlaceholders(state.ronda);
+  const todayRonda = rondaList.find((r) => r.hari === todayName) || rondaList[0];
+  document.getElementById('dashboardRonda').innerHTML = `
+    <div class="ronda-card today">
+      <div class="ronda-day">
+        <span>Malam ${escapeHtml(todayRonda.hari)}</span>
+        <span class="badge badge-teal">Hari Ini</span>
       </div>
-    `
-    : '<div class="empty-state">Jadwal ronda belum tersedia.</div>';
+      <ul class="ronda-members">
+        ${todayRonda.petugas.length
+          ? todayRonda.petugas.map((p) => `<li>• ${escapeHtml(p)}</li>`).join('')
+          : '<li style="color:var(--text-muted); font-style:italic;">Belum ada petugas terjadwal</li>'}
+      </ul>
+    </div>
+  `;
 }
 
 function renderWarga() {
   const tbody = document.getElementById('tbodyWarga');
-  if (!state.warga.length) {
-    tbody.innerHTML = '<tr><td colspan="5" class="empty-state">Data kependudukan warga dilindungi privasi dan hanya dapat diakses oleh Pengurus/Admin RT.</td></tr>';
+  const useFull = state.warga.length > 0;
+  const sourceList = useFull
+    ? state.warga
+        .filter((w) => w.hubungan === 'Kepala Keluarga')
+        .map((w) => ({
+          id: w.id,
+          nama: w.nama,
+          gender: w.gender,
+          alamat: w.alamat,
+          status: w.status,
+          kk: w.kk,
+          jumlah_anggota: state.warga.filter((a) => a.kk === w.kk).length,
+        }))
+    : (state.direktoriWarga || []);
+
+  if (!sourceList.length) {
+    tbody.innerHTML = '<tr><td colspan="5" class="empty-state">Belum ada data kepala keluarga.</td></tr>';
     return;
   }
 
@@ -216,9 +239,8 @@ function renderWarga() {
   const statusFilter = document.getElementById('filterStatusWarga').value;
   const genderFilter = document.getElementById('filterGenderWarga').value;
 
-  const filtered = state.warga.filter((w) => {
-    if (w.hubungan !== 'Kepala Keluarga') return false;
-    const matchQ = !q || [w.nama, w.alamat].some((v) => v.toLowerCase().includes(q));
+  const filtered = sourceList.filter((w) => {
+    const matchQ = !q || [w.nama, w.alamat].some((v) => String(v || '').toLowerCase().includes(q));
     const matchStatus = !statusFilter || w.status === statusFilter;
     const matchGender = !genderFilter || w.gender === genderFilter;
     return matchQ && matchStatus && matchGender;
@@ -229,18 +251,15 @@ function renderWarga() {
     return;
   }
 
-  tbody.innerHTML = filtered.map((w) => {
-    const jumlahAnggota = state.warga.filter((a) => a.kk === w.kk).length;
-    return `
-      <tr style="cursor:pointer;" onclick="showAnggotaKeluarga('${escapeHtml(w.kk)}')" title="Klik untuk melihat anggota keluarga">
-        <td style="font-weight:700;">${escapeHtml(w.nama)}</td>
-        <td>${w.gender === 'Laki-laki' ? 'L' : 'P'}</td>
-        <td>${escapeHtml(w.alamat)}</td>
-        <td><span class="badge ${w.status === 'Tetap' ? 'badge-teal' : 'badge-warning'}">${escapeHtml(w.status)}</span></td>
-        <td><span class="badge badge-info">${jumlahAnggota} Orang</span></td>
-      </tr>
-    `;
-  }).join('');
+  tbody.innerHTML = filtered.map((w) => `
+    <tr ${useFull && w.kk ? `style="cursor:pointer;" onclick="showAnggotaKeluarga('${escapeHtml(w.kk)}')" title="Klik untuk melihat anggota keluarga"` : ''}>
+      <td style="font-weight:700;">${escapeHtml(w.nama)}</td>
+      <td>${w.gender === 'Laki-laki' ? 'L' : 'P'}</td>
+      <td>${escapeHtml(w.alamat)}</td>
+      <td><span class="badge ${w.status === 'Tetap' ? 'badge-teal' : 'badge-warning'}">${escapeHtml(w.status)}</span></td>
+      <td><span class="badge badge-info">${Number(w.jumlah_anggota || 1)} Orang</span></td>
+    </tr>
+  `).join('');
 }
 
 window.showAnggotaKeluarga = function (kk) {
@@ -419,19 +438,21 @@ function renderKegiatan() {
     </div>
   `).join('') || '<div class="empty-state">Belum ada acara terdekat.</div>';
 
-  const hariNames = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-  const todayName = hariNames[new Date().getDay()];
-  document.getElementById('gridRonda').innerHTML = state.ronda.map((r) => `
+  const todayName = RONDA_DAYS[new Date().getDay()];
+  const rondaList = getRondaWithPlaceholders(state.ronda);
+  document.getElementById('gridRonda').innerHTML = rondaList.map((r) => `
     <div class="ronda-card ${r.hari === todayName ? 'today' : ''}">
       <div class="ronda-day">
         <span>${escapeHtml(r.hari)}</span>
         ${r.hari === todayName ? '<span class="badge badge-teal">Malam Ini</span>' : ''}
       </div>
       <ul class="ronda-members">
-        ${r.petugas.map((pt) => `<li>• ${escapeHtml(pt)}</li>`).join('')}
+        ${r.petugas.length
+          ? r.petugas.map((pt) => `<li>• ${escapeHtml(pt)}</li>`).join('')
+          : '<li style="color:var(--text-muted); font-style:italic;">Belum ada petugas</li>'}
       </ul>
     </div>
-  `).join('') || '<div class="empty-state">Jadwal ronda belum tersedia.</div>';
+  `).join('');
 }
 
 function renderLaporan() {

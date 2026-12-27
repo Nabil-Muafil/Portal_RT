@@ -199,19 +199,21 @@ function renderPengumumanDanEvent() {
 }
 
 function renderRonda() {
-  const hariNames = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-  const todayName = hariNames[new Date().getDay()];
-  document.getElementById('gridRonda').innerHTML = state.ronda.map((r) => `
+  const todayName = RONDA_DAYS[new Date().getDay()];
+  const rondaList = getRondaWithPlaceholders(state.ronda);
+  document.getElementById('gridRonda').innerHTML = rondaList.map((r) => `
     <div class="ronda-card ${r.hari === todayName ? 'today' : ''}">
       <div class="ronda-day">
         <span>${escapeHtml(r.hari)}</span>
         <button class="btn btn-outline btn-sm" onclick="editRonda('${escapeHtml(r.hari)}')">Edit</button>
       </div>
       <ul class="ronda-members">
-        ${r.petugas.map((pt) => `<li>• ${escapeHtml(pt)}</li>`).join('')}
+        ${r.petugas.length
+          ? r.petugas.map((pt) => `<li>• ${escapeHtml(pt)}</li>`).join('')
+          : '<li style="color:var(--text-muted); font-style:italic;">Belum ada petugas terjadwal</li>'}
       </ul>
     </div>
-  `).join('') || '<div class="empty-state">Jadwal ronda belum tersedia.</div>';
+  `).join('');
 }
 
 function renderSurat() {
@@ -619,7 +621,7 @@ window.deleteEvent = function (id) {
 };
 
 window.editRonda = function (hari) {
-  const item = state.ronda.find((r) => r.hari === hari);
+  const item = getRondaWithPlaceholders(state.ronda).find((r) => r.hari === hari);
   if (!item) return;
   document.getElementById('modalRondaTitle').textContent = `Edit Petugas Ronda - ${hari}`;
   document.getElementById('rondaHari').value = hari;
@@ -1315,8 +1317,14 @@ document.addEventListener('DOMContentLoaded', async () => {
       .filter(Boolean);
 
     try {
-      const { error } = await sb.from('ronda').update({ petugas }).eq('hari', hari);
-      if (error) throw error;
+      const existing = state.ronda.find((r) => r.hari === hari && r.id);
+      if (existing) {
+        const { error } = await sb.from('ronda').update({ petugas }).eq('id', existing.id);
+        if (error) throw error;
+      } else {
+        const { error } = await sb.from('ronda').insert({ hari, petugas });
+        if (error) throw error;
+      }
       closeModal('modalRonda');
       await refreshAdminData();
       showToast(`Jadwal ronda hari ${hari} diperbarui.`);
