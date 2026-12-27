@@ -107,6 +107,7 @@ function mapEventFromDb(r) {
     keterangan: r.keterangan || '',
     lampiran: r.lampiran_url || '',
     lampiranNama: r.lampiran_nama || '',
+    selesai: Boolean(r.selesai),
   };
 }
 
@@ -119,7 +120,13 @@ function mapEventToDb(ev) {
     keterangan: ev.keterangan,
     lampiran_url: ev.lampiran || '',
     lampiran_nama: ev.lampiranNama || '',
+    selesai: Boolean(ev.selesai),
   };
+}
+
+function isEventArchived(ev) {
+  if (!ev) return false;
+  return Boolean(ev.selesai) || !isUpcomingOrToday(ev.tanggal);
 }
 
 function mapLaporanFromDb(r) {

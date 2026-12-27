@@ -3,6 +3,7 @@ const ADMIN_META = {
   keuangan: { title: 'Kelola Kas & Iuran', subtitle: 'Catat transaksi kas dan kelola iuran bulanan per KK' },
   pengumuman: { title: 'Kelola Pengumuman', subtitle: 'Publikasikan informasi resmi ke Portal Warga' },
   event: { title: 'Kelola Acara Terdekat', subtitle: 'Atur agenda kegiatan dan acara terdekat warga' },
+  'arsip-acara': { title: 'Arsip Acara', subtitle: 'Daftar acara yang sudah selesai atau melewati tanggal pelaksanaan' },
   ronda: { title: 'Atur Jadwal Ronda', subtitle: 'Kelola daftar petugas Siskamling Senin sampai Minggu' },
   surat: { title: 'Surat Menyurat', subtitle: 'Proses permohonan surat warga, ubah status, dan cetak surat' },
   warga: { title: 'Kelola Data Warga', subtitle: 'Tambah, edit, hapus, dan ekspor database warga RT 01 RW 06' },
@@ -181,7 +182,7 @@ function renderPengumumanDanEvent() {
   `).join('') || '<div class="empty-state">Belum ada pengumuman aktif.</div>';
 
   const sortedEvents = [...(state.events || [])]
-    .filter((ev) => isUpcomingOrToday(ev.tanggal))
+    .filter((ev) => !isEventArchived(ev))
     .sort((a, b) => a.tanggal.localeCompare(b.tanggal));
   document.getElementById('listEvents').innerHTML = sortedEvents.map((ev) => `
     <div class="feed-item">
@@ -190,7 +191,8 @@ function renderPengumumanDanEvent() {
           <span class="feed-item-title">${escapeHtml(ev.nama)}</span>
           <span class="badge badge-info" style="margin-left:0.5rem;">${formatTanggal(ev.tanggal)}</span>
         </div>
-        <div style="display:flex; gap:0.35rem;">
+        <div style="display:flex; gap:0.35rem; flex-wrap:wrap;">
+          <button class="btn btn-primary btn-sm" onclick="markEventSelesai(${ev.id})">Tandai Selesai</button>
           <button class="btn btn-outline btn-sm" onclick="editEvent(${ev.id})">Edit</button>
           <button class="btn btn-danger-outline btn-sm" onclick="deleteEvent(${ev.id})">Hapus</button>
         </div>
@@ -200,6 +202,31 @@ function renderPengumumanDanEvent() {
       ${ev.lampiran ? `<div style="margin-top:0.5rem;"><button type="button" class="btn btn-primary btn-sm" onclick="previewEventLampiran(${ev.id})">Lihat Surat Acara</button></div>` : ''}
     </div>
   `).join('') || '<div class="empty-state">Belum ada acara terdekat aktif.</div>';
+
+  const arsipEl = document.getElementById('listArsipEvents');
+  if (arsipEl) {
+    const arsipEvents = [...(state.events || [])]
+      .filter((ev) => isEventArchived(ev))
+      .sort((a, b) => b.tanggal.localeCompare(a.tanggal));
+    arsipEl.innerHTML = arsipEvents.map((ev) => `
+      <div class="feed-item">
+        <div class="feed-item-header">
+          <div>
+            <span class="feed-item-title">${escapeHtml(ev.nama)}</span>
+            <span class="badge badge-success" style="margin-left:0.5rem;">Selesai</span>
+            <span class="badge badge-neutral" style="margin-left:0.35rem;">${formatTanggal(ev.tanggal)}</span>
+          </div>
+          <div style="display:flex; gap:0.35rem; flex-wrap:wrap;">
+            ${ev.selesai && isUpcomingOrToday(ev.tanggal) ? `<button class="btn btn-outline btn-sm" onclick="restoreEventAktif(${ev.id})">Kembalikan</button>` : ''}
+            <button class="btn btn-danger-outline btn-sm" onclick="deleteEvent(${ev.id})">Hapus</button>
+          </div>
+        </div>
+        <div class="feed-item-meta">${escapeHtml(ev.waktu)} • ${escapeHtml(ev.lokasi)}</div>
+        <div style="font-size:0.9rem; color:#334155;">${escapeHtml(ev.keterangan)}</div>
+        ${ev.lampiran ? `<div style="margin-top:0.5rem;"><button type="button" class="btn btn-primary btn-sm" onclick="previewEventLampiran(${ev.id})">Lihat Surat Acara</button></div>` : ''}
+      </div>
+    `).join('') || '<div class="empty-state">Belum ada arsip acara.</div>';
+  }
 }
 
 function renderRonda() {
@@ -614,6 +641,28 @@ window.editEvent = function (id) {
   document.getElementById('eventLampiranInfo').textContent = ev.lampiranNama ? `File saat ini: ${ev.lampiranNama}` : '';
   document.getElementById('btnHapusEventLampiran').style.display = ev.lampiran ? 'inline-flex' : 'none';
   openModal('modalEvent');
+};
+
+window.markEventSelesai = async function (id) {
+  try {
+    const { error } = await sb.from('events').update({ selesai: true }).eq('id', id);
+    if (error) throw error;
+    await refreshAdminData();
+    showToast('Acara ditandai selesai dan dipindahkan ke Arsip Acara.');
+  } catch (err) {
+    alert('Gagal menandai acara selesai: ' + (err.message || 'Terjadi kesalahan.'));
+  }
+};
+
+window.restoreEventAktif = async function (id) {
+  try {
+    const { error } = await sb.from('events').update({ selesai: false }).eq('id', id);
+    if (error) throw error;
+    await refreshAdminData();
+    showToast('Acara dikembalikan ke Acara Terdekat.');
+  } catch (err) {
+    alert('Gagal mengembalikan acara: ' + (err.message || 'Terjadi kesalahan.'));
+  }
 };
 
 window.deleteEvent = function (id) {

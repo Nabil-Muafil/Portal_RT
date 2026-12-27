@@ -23,6 +23,10 @@ const PAGE_META = {
     title: 'Acara Terdekat',
     subtitle: 'Jadwal kegiatan dan agenda warga dalam waktu dekat',
   },
+  'arsip-acara': {
+    title: 'Arsip Acara',
+    subtitle: 'Riwayat acara yang telah selesai atau melewati tanggal pelaksanaan',
+  },
   ronda: {
     title: 'Jadwal Ronda Malam',
     subtitle: 'Daftar petugas Siskamling Pos Kamling RT 01 RW 06',
@@ -154,7 +158,7 @@ function renderDashboard() {
 
   // Acara Terdekat (simple: judul saja + tombol Lihat Acara)
   const sortedEvents = [...(state.events || [])]
-    .filter((ev) => isUpcomingOrToday(ev.tanggal))
+    .filter((ev) => !isEventArchived(ev))
     .sort((a, b) => a.tanggal.localeCompare(b.tanggal));
   document.getElementById('dashboardEvents').innerHTML = sortedEvents.slice(0, 3).map((ev) => `
     <div class="feed-item" style="flex-direction:row; align-items:center; justify-content:space-between; gap:0.75rem;">
@@ -483,7 +487,7 @@ function renderKegiatan() {
   `).join('') || '<div class="empty-state">Belum ada pengumuman aktif.</div>';
 
   const sortedEvents = [...(state.events || [])]
-    .filter((ev) => isUpcomingOrToday(ev.tanggal))
+    .filter((ev) => !isEventArchived(ev))
     .sort((a, b) => a.tanggal.localeCompare(b.tanggal));
   document.getElementById('listEvents').innerHTML = sortedEvents.map((ev) => `
     <div class="feed-item">
@@ -496,6 +500,27 @@ function renderKegiatan() {
       ${ev.lampiran ? `<div style="margin-top:0.5rem;"><button type="button" class="btn btn-primary btn-sm" onclick="previewEventLampiran(${ev.id})">Lihat Surat Acara</button></div>` : ''}
     </div>
   `).join('') || '<div class="empty-state">Belum ada acara terdekat.</div>';
+
+  const arsipEl = document.getElementById('listArsipEvents');
+  if (arsipEl) {
+    const arsipEvents = [...(state.events || [])]
+      .filter((ev) => isEventArchived(ev))
+      .sort((a, b) => b.tanggal.localeCompare(a.tanggal));
+    arsipEl.innerHTML = arsipEvents.map((ev) => `
+      <div class="feed-item">
+        <div class="feed-item-header">
+          <span class="feed-item-title">${escapeHtml(ev.nama)}</span>
+          <div style="display:flex; gap:0.4rem; align-items:center;">
+            <span class="badge badge-success">Selesai</span>
+            <span class="badge badge-neutral">${formatTanggal(ev.tanggal)}</span>
+          </div>
+        </div>
+        <div class="feed-item-meta">${escapeHtml(ev.waktu)} • ${escapeHtml(ev.lokasi)}</div>
+        <div style="font-size:0.9rem; color:#334155;">${escapeHtml(ev.keterangan)}</div>
+        ${ev.lampiran ? `<div style="margin-top:0.5rem;"><button type="button" class="btn btn-primary btn-sm" onclick="previewEventLampiran(${ev.id})">Lihat Surat Acara</button></div>` : ''}
+      </div>
+    `).join('') || '<div class="empty-state">Belum ada arsip acara.</div>';
+  }
 
   const todayName = RONDA_DAYS[new Date().getDay()];
   const rondaList = getRondaWithPlaceholders(state.ronda);
