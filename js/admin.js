@@ -13,6 +13,7 @@ const ADMIN_META = {
   warga: { title: 'Kelola Data Warga', subtitle: 'Tambah, edit, hapus, dan ekspor database warga RT 01 RW 06' },
   laporan: { title: 'Tindak Lanjut Aduan', subtitle: 'Kelola aspirasi dan laporan lingkungan dari warga' },
   inventaris: { title: 'Kelola Data Inventaris', subtitle: 'Catat, ubah, dan pantau kondisi aset barang milik RT 01 RW 06' },
+  kematian: { title: 'Rukun Kematian', subtitle: 'Kelola data warga yang meninggal dunia beserta lokasi pemakaman' },
   admins: { title: 'Kelola Akun Admin', subtitle: 'Daftarkan admin baru dan kelola akses pengurus' },
 };
 
@@ -175,6 +176,7 @@ function renderPengumumanDanEvent() {
       </div>
       <div class="feed-item-meta">Tanggal: ${formatTanggal(p.tanggal)}</div>
       <div style="font-size:0.9rem; color:#334155;">${escapeHtml(p.isi)}</div>
+      ${p.lampiran ? `<div style="margin-top:0.5rem;"><button type="button" class="btn btn-primary btn-sm" onclick="previewPengumumanLampiran(${p.id})">Lihat Surat Pemberitahuan</button></div>` : ''}
     </div>
   `).join('') || '<div class="empty-state">Belum ada pengumuman aktif.</div>';
 
@@ -195,6 +197,7 @@ function renderPengumumanDanEvent() {
       </div>
       <div class="feed-item-meta">${escapeHtml(ev.waktu)} • ${escapeHtml(ev.lokasi)}</div>
       <div style="font-size:0.9rem; color:#334155;">${escapeHtml(ev.keterangan)}</div>
+      ${ev.lampiran ? `<div style="margin-top:0.5rem;"><button type="button" class="btn btn-primary btn-sm" onclick="previewEventLampiran(${ev.id})">Lihat Surat Acara</button></div>` : ''}
     </div>
   `).join('') || '<div class="empty-state">Belum ada acara terdekat aktif.</div>';
 }
@@ -342,6 +345,24 @@ function renderInventaris() {
   }).join('') || '<tr><td colspan="6" class="empty-state">Belum ada data inventaris.</td></tr>';
 }
 
+function renderKematian() {
+  const items = [...(state.kematian || [])].sort((a, b) => b.tanggal.localeCompare(a.tanggal));
+  document.getElementById('tbodyKematian').innerHTML = items.map((item) => `
+    <tr>
+      <td style="font-weight:700;">${escapeHtml(item.nama)}</td>
+      <td>${escapeHtml(item.alamat)}</td>
+      <td>${formatTanggalPanjang(item.tanggal)}</td>
+      <td>${escapeHtml(item.pemakaman)}</td>
+      <td>
+        <div style="display:flex; gap:0.35rem;">
+          <button class="btn btn-outline btn-sm" onclick="editKematian(${item.id})">Edit</button>
+          <button class="btn btn-danger-outline btn-sm" onclick="deleteKematian(${item.id})">Hapus</button>
+        </div>
+      </td>
+    </tr>
+  `).join('') || '<tr><td colspan="5" class="empty-state">Belum ada data rukun kematian.</td></tr>';
+}
+
 function renderAll() {
   updateBadges();
   renderDashboard();
@@ -352,6 +373,7 @@ function renderAll() {
   renderWarga();
   renderLaporan();
   renderInventaris();
+  renderKematian();
   renderAdmins();
 }
 
@@ -431,6 +453,19 @@ window.toggleIuran = function (bulan, kk, kepala) {
   renderAll();
 };
 
+let pendingPengumumanLampiran = null;
+let pendingEventLampiran = null;
+
+window.previewPengumumanLampiran = function (id) {
+  const p = state.pengumuman.find((item) => item.id === id);
+  if (p && p.lampiran) previewLampiran(p.lampiran, p.lampiranNama, 'Surat Pemberitahuan');
+};
+
+window.previewEventLampiran = function (id) {
+  const ev = (state.events || []).find((item) => item.id === id);
+  if (ev && ev.lampiran) previewLampiran(ev.lampiran, ev.lampiranNama, 'Surat Acara');
+};
+
 window.editPengumuman = function (id) {
   const p = state.pengumuman.find((item) => item.id === id);
   if (!p) return;
@@ -440,6 +475,9 @@ window.editPengumuman = function (id) {
   document.getElementById('pengumumanKategori').value = p.kategori;
   document.getElementById('pengumumanTanggal').value = p.tanggal;
   document.getElementById('pengumumanIsi').value = p.isi;
+  document.getElementById('pengumumanLampiran').value = '';
+  pendingPengumumanLampiran = p.lampiran ? { data: p.lampiran, nama: p.lampiranNama } : null;
+  document.getElementById('pengumumanLampiranInfo').textContent = p.lampiranNama ? `File saat ini: ${p.lampiranNama}` : '';
   openModal('modalPengumuman');
 };
 
@@ -460,6 +498,9 @@ window.editEvent = function (id) {
   document.getElementById('eventWaktu').value = ev.waktu;
   document.getElementById('eventLokasi').value = ev.lokasi;
   document.getElementById('eventKeterangan').value = ev.keterangan;
+  document.getElementById('eventLampiran').value = '';
+  pendingEventLampiran = ev.lampiran ? { data: ev.lampiran, nama: ev.lampiranNama } : null;
+  document.getElementById('eventLampiranInfo').textContent = ev.lampiranNama ? `File saat ini: ${ev.lampiranNama}` : '';
   openModal('modalEvent');
 };
 
@@ -591,6 +632,26 @@ window.deleteInventaris = function (id) {
   });
 };
 
+window.editKematian = function (id) {
+  const item = (state.kematian || []).find((x) => x.id === id);
+  if (!item) return;
+  document.getElementById('modalKematianTitle').textContent = 'Edit Data Rukun Kematian';
+  document.getElementById('kematianId').value = item.id;
+  document.getElementById('kematianNama').value = item.nama;
+  document.getElementById('kematianAlamat').value = item.alamat;
+  document.getElementById('kematianTanggal').value = item.tanggal;
+  document.getElementById('kematianPemakaman').value = item.pemakaman;
+  openModal('modalKematian');
+};
+
+window.deleteKematian = function (id) {
+  if (!state.kematian) return;
+  deleteWithUndo(state.kematian, id, 'Data rukun kematian', () => {
+    saveState(state);
+    renderAll();
+  });
+};
+
 window.deleteAdmin = function (id) {
   const admins = getAdmins();
   deleteWithUndo(admins, id, 'Akun admin', () => {
@@ -684,17 +745,43 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btnTambahPengumuman').addEventListener('click', () => {
     document.getElementById('formPengumuman').reset();
     document.getElementById('pengumumanId').value = '';
+    pendingPengumumanLampiran = null;
+    document.getElementById('pengumumanLampiranInfo').textContent = '';
     document.getElementById('modalPengumumanTitle').textContent = 'Buat Pengumuman Warga';
     document.getElementById('pengumumanTanggal').value = getTodayLocalISO();
     openModal('modalPengumuman');
   });
 
+  document.getElementById('pengumumanLampiran').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      pendingPengumumanLampiran = { data: ev.target.result, nama: file.name };
+      document.getElementById('pengumumanLampiranInfo').textContent = `File dipilih: ${file.name}`;
+    };
+    reader.readAsDataURL(file);
+  });
+
   document.getElementById('btnTambahEvent').addEventListener('click', () => {
     document.getElementById('formEvent').reset();
     document.getElementById('eventId').value = '';
+    pendingEventLampiran = null;
+    document.getElementById('eventLampiranInfo').textContent = '';
     document.getElementById('modalEventTitle').textContent = 'Tambah Acara Terdekat';
     document.getElementById('eventTanggal').value = getTodayLocalISO();
     openModal('modalEvent');
+  });
+
+  document.getElementById('eventLampiran').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      pendingEventLampiran = { data: ev.target.result, nama: file.name };
+      document.getElementById('eventLampiranInfo').textContent = `File dipilih: ${file.name}`;
+    };
+    reader.readAsDataURL(file);
   });
 
   document.getElementById('btnTambahSurat').addEventListener('click', () => {
@@ -754,6 +841,38 @@ document.addEventListener('DOMContentLoaded', () => {
     renderAll();
   });
 
+  document.getElementById('btnTambahKematian').addEventListener('click', () => {
+    document.getElementById('formKematian').reset();
+    document.getElementById('kematianId').value = '';
+    document.getElementById('modalKematianTitle').textContent = 'Tambah Data Rukun Kematian';
+    document.getElementById('kematianTanggal').value = getTodayLocalISO();
+    openModal('modalKematian');
+  });
+
+  document.getElementById('formKematian').addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!state.kematian) state.kematian = [];
+    const idVal = document.getElementById('kematianId').value;
+    const payload = {
+      id: idVal ? Number(idVal) : Date.now(),
+      nama: document.getElementById('kematianNama').value.trim(),
+      alamat: document.getElementById('kematianAlamat').value.trim(),
+      tanggal: document.getElementById('kematianTanggal').value,
+      pemakaman: document.getElementById('kematianPemakaman').value.trim(),
+    };
+    if (idVal) {
+      const idx = state.kematian.findIndex((x) => x.id === Number(idVal));
+      if (idx !== -1) state.kematian[idx] = payload;
+      showToast('Data rukun kematian berhasil diperbarui.');
+    } else {
+      state.kematian.unshift(payload);
+      showToast('Data rukun kematian baru berhasil ditambahkan.');
+    }
+    saveState(state);
+    closeModal('modalKematian');
+    renderAll();
+  });
+
   document.getElementById('btnTambahAdmin').addEventListener('click', () => {
     document.getElementById('formAdmin').reset();
     openModal('modalAdmin');
@@ -785,6 +904,8 @@ document.addEventListener('DOMContentLoaded', () => {
       kategori: document.getElementById('pengumumanKategori').value,
       tanggal: document.getElementById('pengumumanTanggal').value,
       isi: document.getElementById('pengumumanIsi').value.trim(),
+      lampiran: pendingPengumumanLampiran ? pendingPengumumanLampiran.data : '',
+      lampiranNama: pendingPengumumanLampiran ? pendingPengumumanLampiran.nama : '',
     };
     if (idVal) {
       const idx = state.pengumuman.findIndex((p) => p.id === Number(idVal));
@@ -810,6 +931,8 @@ document.addEventListener('DOMContentLoaded', () => {
       waktu: document.getElementById('eventWaktu').value.trim(),
       lokasi: document.getElementById('eventLokasi').value.trim(),
       keterangan: document.getElementById('eventKeterangan').value.trim(),
+      lampiran: pendingEventLampiran ? pendingEventLampiran.data : '',
+      lampiranNama: pendingEventLampiran ? pendingEventLampiran.nama : '',
     };
     if (idVal) {
       const idx = state.events.findIndex((ev) => ev.id === Number(idVal));

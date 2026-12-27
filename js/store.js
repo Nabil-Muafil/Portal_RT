@@ -85,6 +85,10 @@ function getDefaultData() {
       { id: 4, nama: 'Gerobak Sampah Lingkungan', jumlah: 2, kondisi: 'Rusak Ringan', lokasi: 'Pos Kebersihan Blok B', keterangan: 'Satu unit perlu penggantian ban dalam' },
       { id: 5, nama: 'Peralatan Kerja Bakti (Cangkul & Sabit)', jumlah: 10, kondisi: 'Baik', lokasi: 'Gudang Pos Kamling', keterangan: 'Inventaris rutin kegiatan bersih lingkungan' },
     ],
+    kematian: [
+      { id: 1, nama: 'H. Soekarno', alamat: 'Jl. Tunggorono Indah Blok A No. 08', tanggal: '2026-10-14', pemakaman: 'TPU Kelurahan Tunggorono' },
+      { id: 2, nama: 'Hj. Sumiyati', alamat: 'Jl. Tunggorono Indah Blok C No. 05', tanggal: '2026-11-22', pemakaman: 'TPU Islam Tunggorono' },
+    ],
   };
 }
 
@@ -110,6 +114,7 @@ function loadState() {
       if (!parsed.events) parsed.events = getDefaultData().events;
       if (!parsed.iuranNominal) parsed.iuranNominal = IURAN_NOMINAL;
       if (!parsed.inventaris) parsed.inventaris = getDefaultData().inventaris;
+      if (!parsed.kematian) parsed.kematian = getDefaultData().kematian;
       return parsed;
     }
   } catch (e) {
@@ -300,6 +305,25 @@ function openModal(id) {
 function closeModal(id) {
   const el = document.getElementById(id);
   if (el) el.classList.remove('open');
+}
+
+function previewLampiran(dataUrl, fileName, title) {
+  const titleEl = document.getElementById('modalLampiranTitle');
+  const bodyEl = document.getElementById('modalLampiranBody');
+  const downloadBtn = document.getElementById('btnDownloadLampiran');
+  if (!titleEl || !bodyEl || !downloadBtn) return;
+
+  titleEl.textContent = title || 'Pratinjau Surat';
+  downloadBtn.href = dataUrl;
+  downloadBtn.download = fileName || 'lampiran-surat';
+
+  const isPdf = dataUrl.startsWith('data:application/pdf') || (fileName || '').toLowerCase().endsWith('.pdf');
+  if (isPdf) {
+    bodyEl.innerHTML = `<iframe src="${dataUrl}" style="width:100%; height:65vh; border:none; border-radius:8px;"></iframe>`;
+  } else {
+    bodyEl.innerHTML = `<div style="text-align:center;"><img src="${dataUrl}" alt="${escapeHtml(fileName || 'Surat')}" style="max-width:100%; max-height:65vh; border-radius:8px; border:1px solid var(--border);" /></div>`;
+  }
+  openModal('modalLampiran');
 }
 
 function getUniqueKKList(state) {

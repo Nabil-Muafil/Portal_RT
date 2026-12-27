@@ -88,6 +88,10 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
           <span>Data Inventaris</span>
         </button>
+        <button class="nav-item" data-page="kematian">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+          <span>Rukun Kematian</span>
+        </button>
       </nav>
 
       <!-- Paling Bawah di Hamburger Menu / Sidebar: Panel Admin -->
@@ -447,11 +451,52 @@
             </div>
           </div>
         </section>
+        <!-- 10. RUKUN KEMATIAN -->
+        <section class="page-section" id="page-kematian">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Data Rukun Kematian RT 01 RW 06</div>
+                <div class="card-subtitle">Informasi warga yang telah berpulang beserta lokasi pemakaman</div>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Nama Warga</th>
+                      <th>Alamat</th>
+                      <th>Tanggal Meninggal</th>
+                      <th>Tempat Dimakamkan</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbodyKematian"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
       </main>
 
       <footer class="site-footer">
         &copy; 2026 Portal Warga RT 01 RW 06 • Kelurahan Tunggorono
       </footer>
+    </div>
+  </div>
+
+  <!-- MODAL PRATINJAU LAMPIRAN SURAT -->
+  <div class="modal-backdrop" id="modalLampiran">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3 id="modalLampiranTitle">Pratinjau Surat</h3>
+        <button class="modal-close" data-close="modalLampiran">&times;</button>
+      </div>
+      <div class="modal-body" id="modalLampiranBody"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close="modalLampiran">Tutup</button>
+        <a id="btnDownloadLampiran" href="#" download class="btn btn-primary">Download</a>
+      </div>
     </div>
   </div>
 

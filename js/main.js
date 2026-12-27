@@ -39,6 +39,10 @@ const PAGE_META = {
     title: 'Data Inventaris RT',
     subtitle: 'Daftar aset dan perlengkapan milik bersama warga RT 01 RW 06',
   },
+  kematian: {
+    title: 'Rukun Kematian',
+    subtitle: 'Informasi warga yang meninggal dunia dan lokasi pemakaman',
+  },
 };
 
 let state = loadState();
@@ -371,6 +375,7 @@ function renderKegiatan() {
       </div>
       <div class="feed-item-meta">Jadwal: ${formatTanggal(p.tanggal)}</div>
       <div style="font-size:0.9rem; color:#334155;">${escapeHtml(p.isi)}</div>
+      ${p.lampiran ? `<div style="margin-top:0.5rem;"><button type="button" class="btn btn-primary btn-sm" onclick="previewPengumumanLampiran(${p.id})">Lihat Surat Pemberitahuan</button></div>` : ''}
     </div>
   `).join('') || '<div class="empty-state">Belum ada pengumuman aktif.</div>';
 
@@ -385,6 +390,7 @@ function renderKegiatan() {
       </div>
       <div class="feed-item-meta">${escapeHtml(ev.waktu)} • ${escapeHtml(ev.lokasi)}</div>
       <div style="font-size:0.9rem; color:#334155;">${escapeHtml(ev.keterangan)}</div>
+      ${ev.lampiran ? `<div style="margin-top:0.5rem;"><button type="button" class="btn btn-primary btn-sm" onclick="previewEventLampiran(${ev.id})">Lihat Surat Acara</button></div>` : ''}
     </div>
   `).join('') || '<div class="empty-state">Belum ada acara terdekat.</div>';
 
@@ -461,6 +467,18 @@ function renderInventaris() {
   }).join('') || '<tr><td colspan="5" class="empty-state">Belum ada data inventaris.</td></tr>';
 }
 
+function renderKematian() {
+  const items = [...(state.kematian || [])].sort((a, b) => b.tanggal.localeCompare(a.tanggal));
+  document.getElementById('tbodyKematian').innerHTML = items.map((item) => `
+    <tr>
+      <td style="font-weight:700;">${escapeHtml(item.nama)}</td>
+      <td>${escapeHtml(item.alamat)}</td>
+      <td>${formatTanggalPanjang(item.tanggal)}</td>
+      <td>${escapeHtml(item.pemakaman)}</td>
+    </tr>
+  `).join('') || '<tr><td colspan="4" class="empty-state">Belum ada data rukun kematian.</td></tr>';
+}
+
 function renderAll() {
   state = loadState();
   updateBadges();
@@ -472,6 +490,7 @@ function renderAll() {
   renderLaporan();
   renderPengurus();
   renderInventaris();
+  renderKematian();
 }
 
 window.showDetailPengumuman = function (id) {
@@ -486,6 +505,7 @@ window.showDetailPengumuman = function (id) {
       </div>
       <h4 style="font-size:1.05rem; font-weight:700;">${escapeHtml(p.judul)}</h4>
       <p style="font-size:0.92rem; color:#334155; line-height:1.6;">${escapeHtml(p.isi)}</p>
+      ${p.lampiran ? `<div><button type="button" class="btn btn-primary btn-sm" onclick="previewPengumumanLampiran(${p.id})">Lihat Surat Pemberitahuan</button></div>` : ''}
     </div>
   `;
   openModal('modalDetailInfo');
@@ -506,9 +526,20 @@ window.showDetailEvent = function (id) {
         <div><strong>Lokasi:</strong> ${escapeHtml(ev.lokasi)}</div>
       </div>
       <p style="font-size:0.92rem; color:#334155; line-height:1.6;">${escapeHtml(ev.keterangan)}</p>
+      ${ev.lampiran ? `<div><button type="button" class="btn btn-primary btn-sm" onclick="previewEventLampiran(${ev.id})">Lihat Surat Acara</button></div>` : ''}
     </div>
   `;
   openModal('modalDetailInfo');
+};
+
+window.previewPengumumanLampiran = function (id) {
+  const p = state.pengumuman.find((item) => item.id === id);
+  if (p && p.lampiran) previewLampiran(p.lampiran, p.lampiranNama, 'Surat Pemberitahuan');
+};
+
+window.previewEventLampiran = function (id) {
+  const ev = (state.events || []).find((item) => item.id === id);
+  if (ev && ev.lampiran) previewLampiran(ev.lampiran, ev.lampiranNama, 'Surat Acara');
 };
 
 window.previewSurat = function (id) {

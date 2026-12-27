@@ -589,14 +589,16 @@ button, input, select, textarea {
 }
 
 .btn-outline {
-  background: var(--surface);
-  border-color: var(--border);
-  color: var(--text);
+  background: var(--primary-soft);
+  border-color: #5eead4;
+  color: var(--primary);
+  font-weight: 700;
 }
 
 .btn-outline:hover {
-  background: var(--surface-muted);
-  border-color: #cbd5e1;
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
 }
 
 .btn-danger-outline {
