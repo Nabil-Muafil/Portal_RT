@@ -837,10 +837,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     submitBtn.textContent = 'Mengirim...';
 
     try {
-      const myCount = getMySuratHistory().length + 1;
-      const nextNum = String(myCount).padStart(3, '0');
+      const { data: nomorOtomatis, error: errNomor } = await sb.rpc('get_next_nomor_surat');
+      if (errNomor || !nomorOtomatis) {
+        throw errNomor || new Error('Gagal membuat nomor surat otomatis.');
+      }
+
       const payload = {
-        nomor: `${nextNum}/RT01-RW06/XII/2026`,
+        nomor: nomorOtomatis,
         tanggal: getTodayLocalISO(),
         pemohon: document.getElementById('suratPemohon').value.trim(),
         nik: document.getElementById('suratNik').value.trim(),
