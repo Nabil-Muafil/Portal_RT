@@ -195,13 +195,12 @@ function renderDashboard() {
 
   // Ronda hari ini
   const todayName = RONDA_DAYS[new Date().getDay()];
-  document.getElementById('rondaTodayLabel').textContent = `Jadwal Malam ${todayName} (22.00 - 04.00 WIB)`;
   const rondaList = getRondaWithPlaceholders(state.ronda);
   const todayRonda = rondaList.find((r) => r.hari === todayName) || rondaList[0];
   document.getElementById('dashboardRonda').innerHTML = `
     <div class="ronda-card today">
       <div class="ronda-day">
-        <span>Malam ${escapeHtml(todayRonda.hari)}</span>
+        <span>${escapeHtml(todayRonda.hari)}</span>
         <span class="badge badge-teal">Hari Ini</span>
       </div>
       <ul class="ronda-members">
@@ -251,15 +250,20 @@ function renderWarga() {
     return;
   }
 
-  tbody.innerHTML = filtered.map((w) => `
-    <tr ${useFull && w.kk ? `style="cursor:pointer;" onclick="showAnggotaKeluarga('${escapeHtml(w.kk)}')" title="Klik untuk melihat anggota keluarga"` : ''}>
-      <td style="font-weight:700;">${escapeHtml(w.nama)}</td>
-      <td>${w.gender === 'Laki-laki' ? 'L' : 'P'}</td>
-      <td>${escapeHtml(w.alamat)}</td>
-      <td><span class="badge ${w.status === 'Tetap' ? 'badge-teal' : 'badge-warning'}">${escapeHtml(w.status)}</span></td>
-      <td><span class="badge badge-info">${Number(w.jumlah_anggota || 1)} Orang</span></td>
-    </tr>
-  `).join('');
+  tbody.innerHTML = filtered.map((w) => {
+    const clickAttr = useFull && w.kk
+      ? `style="cursor:pointer;" onclick="showAnggotaKeluarga('${escapeHtml(w.kk)}')" title="Klik untuk melihat anggota keluarga"`
+      : `style="cursor:pointer;" onclick="showAnggotaKeluargaPublic(${Number(w.id)})" title="Klik untuk melihat anggota keluarga"`;
+    return `
+      <tr ${clickAttr}>
+        <td style="font-weight:700;">${escapeHtml(w.nama)}</td>
+        <td>${w.gender === 'Laki-laki' ? 'L' : 'P'}</td>
+        <td>${escapeHtml(w.alamat)}</td>
+        <td><span class="badge ${w.status === 'Tetap' ? 'badge-teal' : 'badge-warning'}">${escapeHtml(w.status)}</span></td>
+        <td><span class="badge badge-info">${Number(w.jumlah_anggota || 1)} Orang</span></td>
+      </tr>
+    `;
+  }).join('');
 }
 
 window.showAnggotaKeluarga = function (kk) {
@@ -299,6 +303,57 @@ window.showAnggotaKeluarga = function (kk) {
     </div>
   `;
   openModal('modalAnggotaKeluarga');
+};
+
+window.showAnggotaKeluargaPublic = async function (kepalaId) {
+  const titleEl = document.getElementById('modalKeluargaTitle');
+  const bodyEl = document.getElementById('modalKeluargaBody');
+  const kepala = (state.direktoriWarga || []).find((w) => Number(w.id) === Number(kepalaId));
+
+  titleEl.textContent = kepala ? `Keluarga ${kepala.nama}` : 'Anggota Keluarga';
+  bodyEl.innerHTML = '<div class="empty-state">Memuat anggota keluarga...</div>';
+  openModal('modalAnggotaKeluarga');
+
+  const anggota = await safeQuery(
+    () => sb.rpc('get_anggota_keluarga', { p_kepala_id: Number(kepalaId) }),
+    []
+  );
+
+  if (!anggota || !anggota.length) {
+    bodyEl.innerHTML = '<div class="empty-state">Data anggota keluarga belum tersedia.</div>';
+    return;
+  }
+
+  const headRow = anggota.find((a) => a.hubungan === 'Kepala Keluarga') || kepala || anggota[0];
+  titleEl.textContent = `Keluarga ${headRow.nama}`;
+
+  bodyEl.innerHTML = `
+    <div style="margin-bottom:1rem; font-size:0.86rem; color:var(--text-muted);">
+      <div><strong>Alamat:</strong> ${escapeHtml(headRow.alamat || kepala?.alamat || '-')}</div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Nama Lengkap</th>
+            <th>Hubungan</th>
+            <th>L/P</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${anggota.map((a) => `
+            <tr>
+              <td style="font-weight:700;">${escapeHtml(a.nama)}</td>
+              <td>${escapeHtml(a.hubungan)}</td>
+              <td>${a.gender === 'Laki-laki' ? 'L' : 'P'}</td>
+              <td><span class="badge ${a.status === 'Tetap' ? 'badge-teal' : 'badge-warning'}">${escapeHtml(a.status)}</span></td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
 };
 
 function renderKeuangan() {
