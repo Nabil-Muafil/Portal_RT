@@ -45,7 +45,7 @@ const PAGE_META = {
   },
 };
 
-let state = loadState();
+let state = getEmptyState();
 let currentPage = 'dashboard';
 
 function navigateTo(page) {
@@ -66,9 +66,10 @@ function navigateTo(page) {
 }
 
 function updateBadges() {
-  document.getElementById('badgeWarga').textContent = state.warga.length;
-  const myIds = getMySuratIds();
-  const pendingSurat = state.surat.filter((s) => myIds.includes(s.id) && s.status !== 'Selesai').length;
+  const totalWarga = state.warga.length || Number(state.statistikWarga?.total_warga || 0);
+  document.getElementById('badgeWarga').textContent = totalWarga;
+  const mySurat = getMySuratHistory();
+  const pendingSurat = mySurat.filter((s) => s.status !== 'Selesai').length;
   document.getElementById('badgeSurat').textContent = pendingSurat;
   const openLaporan = state.laporan.filter((l) => l.status !== 'Selesai').length;
   document.getElementById('badgeLaporan').textContent = openLaporan;
@@ -77,18 +78,22 @@ function updateBadges() {
 function renderDashboard() {
   const kkList = getUniqueKKList(state);
   const { saldo } = getSaldoKas(state);
-  const pendingSurat = state.surat.filter((s) => s.status !== 'Selesai').length;
+  const mySurat = getMySuratHistory();
+  const pendingSurat = mySurat.filter((s) => s.status !== 'Selesai').length;
   const laki = state.warga.filter((w) => w.gender === 'Laki-laki').length;
   const perempuan = state.warga.length - laki;
   const tetap = state.warga.filter((w) => w.status === 'Tetap').length;
   const kontrak = state.warga.length - tetap;
 
+  const totalWarga = state.warga.length || Number(state.statistikWarga?.total_warga || 0);
+  const totalKKCount = kkList.length || Number(state.statistikWarga?.total_kk || 0);
+
   document.getElementById('dashboardStats').innerHTML = `
     <div class="stat-card">
       <div>
         <div class="stat-label">Total Warga Terdata</div>
-        <div class="stat-value">${state.warga.length} Jiwa</div>
-        <div class="stat-sub">${laki} Laki-laki • ${perempuan} Perempuan</div>
+        <div class="stat-value">${totalWarga} Jiwa</div>
+        <div class="stat-sub">${state.warga.length ? `${laki} Laki-laki • ${perempuan} Perempuan` : 'Total penduduk RT 01 RW 06'}</div>
       </div>
       <div class="stat-icon teal">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
@@ -97,8 +102,8 @@ function renderDashboard() {
     <div class="stat-card">
       <div>
         <div class="stat-label">Kepala Keluarga (KK)</div>
-        <div class="stat-value">${kkList.length} KK</div>
-        <div class="stat-sub">${tetap} Tetap • ${kontrak} Kontrak</div>
+        <div class="stat-value">${totalKKCount} KK</div>
+        <div class="stat-sub">${kkList.length ? `${tetap} Tetap • ${kontrak} Kontrak` : 'Total kartu keluarga terdata'}</div>
       </div>
       <div class="stat-icon blue">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
@@ -116,9 +121,9 @@ function renderDashboard() {
     </div>
     <div class="stat-card">
       <div>
-        <div class="stat-label">Antrean Surat</div>
+        <div class="stat-label">Pengajuan Surat Anda</div>
         <div class="stat-value">${pendingSurat} Berkas</div>
-        <div class="stat-sub">Total ${state.surat.length} pengajuan surat</div>
+        <div class="stat-sub">Total ${mySurat.length} riwayat pengajuan</div>
       </div>
       <div class="stat-icon amber">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/></svg>
@@ -149,8 +154,8 @@ function renderDashboard() {
   // Demografi & Iuran
   const activeMonth = 'Desember 2026';
   const paidKK = (state.iuran[activeMonth] || []).length;
-  const totalKK = kkList.length || 1;
-  const pctIuran = Math.round((paidKK / totalKK) * 100);
+  const totalKK = totalKKCount || paidKK || 1;
+  const pctIuran = Math.min(100, Math.round((paidKK / totalKK) * 100));
   const pctLaki = state.warga.length ? Math.round((laki / state.warga.length) * 100) : 0;
   const pctTetap = state.warga.length ? Math.round((tetap / state.warga.length) * 100) : 0;
 
@@ -158,22 +163,22 @@ function renderDashboard() {
     <div style="display:flex; flex-direction:column; gap:1.1rem;">
       <div>
         <div style="display:flex; justify-content:space-between; font-size:0.85rem; font-weight:600;">
-          <span>Kepatuhan Iuran (${activeMonth})</span>
-          <span>${paidKK}/${kkList.length} KK (${pctIuran}%)</span>
+          <span>Iuran Terbayar (${activeMonth})</span>
+          <span>${paidKK} KK (${pctIuran}%)</span>
         </div>
         <div class="bar-track"><div class="bar-fill" style="width:${pctIuran}%"></div></div>
       </div>
       <div>
         <div style="display:flex; justify-content:space-between; font-size:0.85rem; font-weight:600;">
           <span>Komposisi Gender (Laki-laki vs Perempuan)</span>
-          <span>${pctLaki}% / ${100 - pctLaki}%</span>
+          <span>${state.warga.length ? `${pctLaki}% / ${100 - pctLaki}%` : 'Khusus Admin'}</span>
         </div>
         <div class="bar-track"><div class="bar-fill" style="width:${pctLaki}%; background:#2563eb;"></div></div>
       </div>
       <div>
         <div style="display:flex; justify-content:space-between; font-size:0.85rem; font-weight:600;">
           <span>Status Warga Tetap</span>
-          <span>${tetap} dari ${state.warga.length} jiwa (${pctTetap}%)</span>
+          <span>${state.warga.length ? `${tetap} dari ${state.warga.length} jiwa (${pctTetap}%)` : 'Khusus Admin'}</span>
         </div>
         <div class="bar-track"><div class="bar-fill" style="width:${pctTetap}%; background:#16a34a;"></div></div>
       </div>
@@ -185,20 +190,28 @@ function renderDashboard() {
   const todayName = hariNames[new Date().getDay()];
   document.getElementById('rondaTodayLabel').textContent = `Jadwal Malam ${todayName} (22.00 - 04.00 WIB)`;
   const todayRonda = state.ronda.find((r) => r.hari === todayName) || state.ronda[0];
-  document.getElementById('dashboardRonda').innerHTML = `
-    <div class="ronda-card today">
-      <div class="ronda-day">
-        <span>Malam ${escapeHtml(todayRonda.hari)}</span>
-        <span class="badge badge-teal">Hari Ini</span>
+  document.getElementById('dashboardRonda').innerHTML = todayRonda
+    ? `
+      <div class="ronda-card today">
+        <div class="ronda-day">
+          <span>Malam ${escapeHtml(todayRonda.hari)}</span>
+          <span class="badge badge-teal">Hari Ini</span>
+        </div>
+        <ul class="ronda-members">
+          ${todayRonda.petugas.map((p) => `<li>• ${escapeHtml(p)}</li>`).join('')}
+        </ul>
       </div>
-      <ul class="ronda-members">
-        ${todayRonda.petugas.map((p) => `<li>• ${escapeHtml(p)}</li>`).join('')}
-      </ul>
-    </div>
-  `;
+    `
+    : '<div class="empty-state">Jadwal ronda belum tersedia.</div>';
 }
 
 function renderWarga() {
+  const tbody = document.getElementById('tbodyWarga');
+  if (!state.warga.length) {
+    tbody.innerHTML = '<tr><td colspan="5" class="empty-state">Data kependudukan warga dilindungi privasi dan hanya dapat diakses oleh Pengurus/Admin RT.</td></tr>';
+    return;
+  }
+
   const q = document.getElementById('searchWarga').value.trim().toLowerCase();
   const statusFilter = document.getElementById('filterStatusWarga').value;
   const genderFilter = document.getElementById('filterGenderWarga').value;
@@ -211,7 +224,6 @@ function renderWarga() {
     return matchQ && matchStatus && matchGender;
   });
 
-  const tbody = document.getElementById('tbodyWarga');
   if (!filtered.length) {
     tbody.innerHTML = '<tr><td colspan="5" class="empty-state">Tidak ada data kepala keluarga yang cocok.</td></tr>';
     return;
@@ -327,24 +339,34 @@ function renderIuranChecklist() {
   const paidList = state.iuran[bulan] || [];
   const kkList = getUniqueKKList(state);
 
-  document.getElementById('tbodyIuran').innerHTML = kkList.map((item) => {
-    const isPaid = paidList.includes(item.kk);
-    return `
+  if (kkList.length > 0) {
+    document.getElementById('tbodyIuran').innerHTML = kkList.map((item) => {
+      const isPaid = paidList.includes(item.kk);
+      return `
+        <tr>
+          <td style="font-weight:600;">${escapeHtml(item.kepala)}</td>
+          <td>${escapeHtml(item.alamat)}</td>
+          <td>${renderStatusBadge(isPaid ? 'Lunas' : 'Belum Lunas')}</td>
+        </tr>
+      `;
+    }).join('');
+  } else if (paidList.length > 0) {
+    document.getElementById('tbodyIuran').innerHTML = paidList.map((kk, idx) => `
       <tr>
-        <td style="font-weight:600;">${escapeHtml(item.kepala)}</td>
-        <td>${escapeHtml(item.alamat)}</td>
-        <td>${renderStatusBadge(isPaid ? 'Lunas' : 'Belum Lunas')}</td>
+        <td style="font-weight:600;">KK #${idx + 1} (${escapeHtml(kk.slice(0, 6))}••••)</td>
+        <td>RT 01 RW 06 Kel. Tunggorono</td>
+        <td>${renderStatusBadge('Lunas')}</td>
       </tr>
-    `;
-  }).join('') || '<tr><td colspan="3" class="empty-state">Belum ada data KK.</td></tr>';
+    `).join('');
+  } else {
+    document.getElementById('tbodyIuran').innerHTML = '<tr><td colspan="3" class="empty-state">Belum ada data pembayaran iuran bulan ini.</td></tr>';
+  }
 }
 
 function renderSurat() {
   const statusFilter = document.getElementById('filterStatusSurat').value;
-  const myIds = getMySuratIds();
-  const rows = state.surat.filter(
-    (s) => myIds.includes(s.id) && (!statusFilter || s.status === statusFilter)
-  );
+  const mySurat = getMySuratHistory();
+  const rows = mySurat.filter((s) => !statusFilter || s.status === statusFilter);
 
   document.getElementById('tbodySurat').innerHTML = rows.map((s) => `
     <tr>
@@ -358,7 +380,10 @@ function renderSurat() {
       <td>${renderStatusBadge(s.status)}</td>
       <td>
         ${s.status === 'Selesai'
-          ? `<button class="btn btn-outline btn-sm" onclick="previewSurat(${s.id})">Cetak</button>`
+          ? `<div style="display:flex; gap:0.35rem; flex-wrap:wrap;">
+              <button class="btn btn-outline btn-sm" onclick="previewSurat(${s.id})">Lihat</button>
+              <button class="btn btn-primary btn-sm" onclick="downloadSuratById(${s.id})">Download</button>
+            </div>`
           : '<span style="font-size:0.78rem; color:var(--text-muted);">Menunggu Admin</span>'}
       </td>
     </tr>
@@ -406,7 +431,7 @@ function renderKegiatan() {
         ${r.petugas.map((pt) => `<li>• ${escapeHtml(pt)}</li>`).join('')}
       </ul>
     </div>
-  `).join('');
+  `).join('') || '<div class="empty-state">Jadwal ronda belum tersedia.</div>';
 }
 
 function renderLaporan() {
@@ -421,7 +446,7 @@ function renderLaporan() {
       </div>
       <div class="feed-item-meta">Pelapor: ${escapeHtml(l.pelapor)} • ${formatTanggal(l.tanggal)}</div>
       <div style="font-size:0.9rem; color:#334155;">${escapeHtml(l.isi)}</div>
-      ${l.foto ? `<div style="margin-top:0.5rem;"><img src="${l.foto}" alt="Foto laporan" style="max-width:240px; max-height:180px; border-radius:8px; border:1px solid var(--border); object-fit:cover;" /></div>` : ''}
+      ${l.foto ? `<div style="margin-top:0.5rem;"><img src="${escapeHtml(l.foto)}" alt="Foto laporan" style="max-width:240px; max-height:180px; border-radius:8px; border:1px solid var(--border); object-fit:cover;" /></div>` : ''}
     </div>
   `).join('') || '<div class="empty-state">Belum ada laporan warga.</div>';
 }
@@ -440,7 +465,7 @@ function renderPengurus() {
         </div>
       </div>
     `;
-  }).join('');
+  }).join('') || '<div class="empty-state">Data pengurus belum tersedia.</div>';
 
   document.getElementById('gridKontakDarurat').innerHTML = state.kontakDarurat.map((c) => `
     <div class="feed-item" style="background:var(--surface);">
@@ -448,7 +473,7 @@ function renderPengurus() {
       <div style="font-size:1.05rem; font-weight:800; color:var(--primary);">${escapeHtml(c.nomor)}</div>
       <div class="feed-item-meta">${escapeHtml(c.ket)}</div>
     </div>
-  `).join('');
+  `).join('') || '<div class="empty-state">Kontak darurat belum tersedia.</div>';
 }
 
 function renderInventaris() {
@@ -480,7 +505,6 @@ function renderKematian() {
 }
 
 function renderAll() {
-  state = loadState();
   updateBadges();
   renderDashboard();
   renderWarga();
@@ -491,6 +515,22 @@ function renderAll() {
   renderPengurus();
   renderInventaris();
   renderKematian();
+}
+
+async function refreshPublicData() {
+  state = await fetchPublicState();
+  const mySurat = getMySuratHistory();
+  if (typeof sb !== 'undefined' && mySurat.length > 0) {
+    const nomors = mySurat.map((s) => s.nomor).filter(Boolean);
+    if (nomors.length > 0) {
+      const remoteRows = await safeQuery(
+        () => sb.from('surat').select('id, nomor, nik, status').in('nomor', nomors),
+        []
+      );
+      syncMySuratHistoryFromRows(remoteRows);
+    }
+  }
+  renderAll();
 }
 
 window.showDetailPengumuman = function (id) {
@@ -542,10 +582,10 @@ window.previewEventLampiran = function (id) {
   if (ev && ev.lampiran) previewLampiran(ev.lampiran, ev.lampiranNama, 'Surat Acara');
 };
 
-window.previewSurat = function (id) {
-  const s = state.surat.find((item) => item.id === id);
-  if (!s) return;
-  document.getElementById('surat-print-area').innerHTML = `
+let activePreviewSurat = null;
+
+function buildSuratHtml(s) {
+  return `
     <div class="surat-kop">
       <h4>RUKUN TETANGGA 01 RUKUN WARGA 06</h4>
       <h4>KELURAHAN TUNGGORONO</h4>
@@ -559,7 +599,7 @@ window.previewSurat = function (id) {
     <table class="surat-table">
       <tr><td style="width:160px;">Nama Lengkap</td><td style="width:16px;">:</td><td><strong>${escapeHtml(s.pemohon)}</strong></td></tr>
       <tr><td>NIK</td><td>:</td><td>${escapeHtml(s.nik)}</td></tr>
-      <tr><td>Alamat</td><td>:</td><td>${escapeHtml(s.alamat)}, RT 01 RW 06 Kel. Tunggorono</td></tr>
+      <tr><td>Alamat</td><td>:</td><td>${escapeHtml(s.alamat)}</td></tr>
       <tr><td>Keperluan</td><td>:</td><td>${escapeHtml(s.keperluan)}</td></tr>
     </table>
     <p>Demikian surat pengantar/keterangan ini dibuat dengan sebenarnya agar dapat dipergunakan sebagaimana mestinya.</p>
@@ -572,15 +612,66 @@ window.previewSurat = function (id) {
       </div>
     </div>
   `;
+}
+
+window.downloadSuratById = function (id) {
+  const s = getMySuratHistory().find((item) => item.id === id);
+  if (!s) return;
+  const htmlContent = `<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <title>${escapeHtml(s.jenis)} - ${escapeHtml(s.pemohon)}</title>
+  <style>
+    body { font-family: 'Times New Roman', Times, serif; margin: 40px; color: #000; line-height: 1.55; }
+    .surat-kop { text-align: center; border-bottom: 3px double #000; padding-bottom: 12px; margin-bottom: 20px; }
+    .surat-kop h4 { margin: 2px 0; font-size: 16px; text-transform: uppercase; }
+    .surat-kop p { margin: 4px 0 0; font-size: 13px; }
+    .surat-title { text-align: center; margin-bottom: 20px; }
+    .surat-title h5 { margin: 0 0 4px; text-decoration: underline; font-size: 15px; text-transform: uppercase; }
+    .surat-table { width: 100%; margin: 12px 0 16px; border-collapse: collapse; }
+    .surat-table td { padding: 3px 6px; vertical-align: top; }
+    .surat-sign { margin-top: 36px; display: flex; justify-content: flex-end; }
+    .surat-sign-box { text-align: center; width: 220px; }
+  </style>
+</head>
+<body>${buildSuratHtml(s)}</body>
+</html>`;
+  const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const safeName = `${s.jenis}-${s.pemohon}`.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  a.href = url;
+  a.download = `${safeName}.html`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('Surat berhasil diunduh.');
+};
+
+window.previewSurat = function (id) {
+  const s = getMySuratHistory().find((item) => item.id === id);
+  if (!s) return;
+  activePreviewSurat = s;
+  document.getElementById('surat-print-area').innerHTML = buildSuratHtml(s);
   openModal('modalCetakSurat');
 };
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
   const session = getSession();
   const linkAdmin = document.getElementById('linkPanelAdmin');
   if (session) {
     linkAdmin.href = 'admin.html';
     linkAdmin.querySelector('span').textContent = 'Panel Admin (Aktif)';
+  } else if (typeof sb !== 'undefined') {
+    try {
+      const { data } = await sb.auth.getSession();
+      if (data?.session?.user) {
+        linkAdmin.href = 'admin.html';
+        linkAdmin.querySelector('span').textContent = 'Panel Admin (Aktif)';
+      }
+    } catch (e) {
+      // Abaikan jika gagal cek sesi publik
+    }
   }
 
   document.querySelectorAll('.nav-item').forEach((btn) => {
@@ -630,17 +721,18 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('formLaporan').reset();
     document.getElementById('laporanFotoPreview').style.display = 'none';
     document.getElementById('laporanFotoImg').src = '';
+    pendingLaporanFile = null;
     openModal('modalLaporan');
   });
 
-  let pendingLaporanFoto = '';
+  let pendingLaporanFile = null;
   async function handleLaporanFile(e) {
     const file = e.target.files[0];
     if (!file) return;
     try {
       const result = await compressMediaFile(file);
-      pendingLaporanFoto = result.dataUrl;
-      document.getElementById('laporanFotoImg').src = pendingLaporanFoto;
+      pendingLaporanFile = result.file;
+      document.getElementById('laporanFotoImg').src = result.dataUrl;
       document.getElementById('laporanFotoPreview').style.display = 'block';
       if (result.compressedSize < result.originalSize) {
         showToast(`Foto dikompres: ${formatFileSize(result.originalSize)} → ${formatFileSize(result.compressedSize)}`);
@@ -653,50 +745,89 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('laporanFotoKamera').addEventListener('change', handleLaporanFile);
   document.getElementById('laporanFotoGaleri').addEventListener('change', handleLaporanFile);
 
-  document.getElementById('formSurat').addEventListener('submit', (e) => {
+  document.getElementById('formSurat').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const newId = Date.now();
-    const nextNum = String(state.surat.length + 14).padStart(3, '0');
-    state.surat.unshift({
-      id: newId,
-      nomor: `${nextNum}/RT01-RW06/XII/2026`,
-      tanggal: new Date().toISOString().slice(0, 10),
-      pemohon: document.getElementById('suratPemohon').value.trim(),
-      nik: document.getElementById('suratNik').value.trim(),
-      jenis: document.getElementById('suratJenis').value,
-      alamat: document.getElementById('suratAlamat').value.trim(),
-      keperluan: document.getElementById('suratKeperluan').value.trim(),
-      status: 'Menunggu',
-    });
-    addMySuratId(newId);
-    saveState(state);
-    closeModal('modalSurat');
-    renderAll();
-    showToast('Pengajuan surat berhasil dikirim ke Admin RT.');
+    if (typeof sb === 'undefined') {
+      alert('Koneksi Supabase belum tersedia.');
+      return;
+    }
+    const submitBtn = e.target.querySelector('button[type="submit"]');
+    const origText = submitBtn.textContent;
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Mengirim...';
+
+    try {
+      const myCount = getMySuratHistory().length + 1;
+      const nextNum = String(myCount).padStart(3, '0');
+      const payload = {
+        nomor: `${nextNum}/RT01-RW06/XII/2026`,
+        tanggal: getTodayLocalISO(),
+        pemohon: document.getElementById('suratPemohon').value.trim(),
+        nik: document.getElementById('suratNik').value.trim(),
+        jenis: document.getElementById('suratJenis').value,
+        alamat: document.getElementById('suratAlamat').value.trim(),
+        keperluan: document.getElementById('suratKeperluan').value.trim(),
+        status: 'Menunggu',
+      };
+
+      const { error } = await sb.from('surat').insert(payload);
+      if (error) throw error;
+
+      saveMySuratHistoryItem({ id: Date.now(), ...payload });
+      closeModal('modalSurat');
+      renderAll();
+      showToast('Pengajuan surat berhasil dikirim ke Admin RT.');
+    } catch (err) {
+      alert('Gagal mengajukan surat: ' + (err.message || 'Terjadi kesalahan.'));
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = origText;
+    }
   });
 
-  document.getElementById('formLaporan').addEventListener('submit', (e) => {
+  document.getElementById('formLaporan').addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (!pendingLaporanFoto) {
+    if (!pendingLaporanFile) {
       alert('Foto bukti wajib diunggah.');
       return;
     }
-    state.laporan.unshift({
-      id: Date.now(),
-      tanggal: new Date().toISOString().slice(0, 10),
-      pelapor: document.getElementById('laporanPelapor').value.trim(),
-      kategori: document.getElementById('laporanKategori').value,
-      judul: document.getElementById('laporanJudul').value.trim(),
-      isi: document.getElementById('laporanIsi').value.trim(),
-      foto: pendingLaporanFoto,
-      status: 'Baru',
-    });
-    pendingLaporanFoto = '';
-    saveState(state);
-    closeModal('modalLaporan');
-    renderAll();
-    showToast('Laporan warga berhasil dikirim.');
+    if (typeof sb === 'undefined') {
+      alert('Koneksi Supabase belum tersedia.');
+      return;
+    }
+
+    const submitBtn = e.target.querySelector('button[type="submit"]');
+    const origText = submitBtn.textContent;
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Mengunggah...';
+
+    try {
+      const uploaded = await uploadMedia('laporan', pendingLaporanFile);
+      const payload = {
+        tanggal: getTodayLocalISO(),
+        pelapor: document.getElementById('laporanPelapor').value.trim(),
+        kategori: document.getElementById('laporanKategori').value,
+        judul: document.getElementById('laporanJudul').value.trim(),
+        isi: document.getElementById('laporanIsi').value.trim(),
+        foto_url: uploaded.url,
+        status: 'Baru',
+      };
+
+      const { error } = await sb.from('laporan').insert(payload);
+      if (error) throw error;
+
+      pendingLaporanFile = null;
+      closeModal('modalLaporan');
+      await refreshPublicData();
+      showToast('Laporan warga berhasil dikirim.');
+    } catch (err) {
+      alert('Gagal mengirim laporan: ' + (err.message || 'Terjadi kesalahan.'));
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = origText;
+    }
   });
 
   renderAll();
+  await refreshPublicData();
 });

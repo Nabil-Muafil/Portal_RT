@@ -276,7 +276,10 @@
                 <div class="card-title">Kelola Surat Menyurat RT 01 RW 06</div>
                 <div class="card-subtitle">Proses pengajuan warga, ubah status, cetak, atau buat surat baru</div>
               </div>
-              <button class="btn btn-primary" id="btnTambahSurat">+ Buat Surat</button>
+              <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                <button class="btn btn-outline" id="btnSuratTerhapus">Surat Terhapus</button>
+                <button class="btn btn-primary" id="btnTambahSurat">+ Buat Surat</button>
+              </div>
             </div>
             <div class="card-body">
               <div class="toolbar">
@@ -732,7 +735,7 @@
             </div>
             <div class="form-group full">
               <label for="suratAlamat">Alamat Pemohon *</label>
-              <input type="text" id="suratAlamat" class="input-control" value="RT 01 RW 06 Kel. Tunggorono" required />
+              <input type="text" id="suratAlamat" class="input-control" placeholder="Masukkan alamat lengkap" required />
             </div>
             <div class="form-group full">
               <label for="suratKeperluan">Keperluan *</label>
@@ -745,6 +748,35 @@
           <button type="submit" class="btn btn-primary">Simpan Surat</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- MODAL SURAT TERHAPUS -->
+  <div class="modal-backdrop" id="modalSuratTerhapus">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3>Arsip Surat Terhapus</h3>
+        <button class="modal-close" data-close="modalSuratTerhapus">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>No. Surat & Tanggal</th>
+                <th>Pemohon</th>
+                <th>Jenis Surat</th>
+                <th>Keperluan</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="tbodySuratTerhapus"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close="modalSuratTerhapus">Tutup</button>
+      </div>
     </div>
   </div>
 

@@ -10,13 +10,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const { data: sessionData } = await sb.auth.getSession();
       if (sessionData?.session?.user) {
         const user = sessionData.session.user;
-        if (rememberCheckbox.checked) {
-        localStorage.setItem(REMEMBER_EMAIL_KEY, email);
-      } else {
-        localStorage.removeItem(REMEMBER_EMAIL_KEY);
-      }
-
-      setSession({
+        setSession({
           id: user.id,
           username: user.email,
           nama: user.user_metadata?.nama || user.email,

@@ -1,7 +1,6 @@
-const STORAGE_KEY = 'rt01_rw06_tunggorono_v1';
-const ADMINS_KEY = 'rt01_rw06_admins_v1';
 const SESSION_KEY = 'rt01_rw06_session_v1';
-const MY_SURAT_KEY = 'rt01_rw06_my_surat_ids_v1';
+const MY_SURAT_KEY = 'rt01_rw06_my_surat_history_v1';
+const DELETED_SURAT_KEY = 'rt01_rw06_deleted_surat_v1';
 const IURAN_NOMINAL = 30000;
 
 const BULAN_LIST = [
@@ -10,144 +9,278 @@ const BULAN_LIST = [
   'September 2026', 'Oktober 2026', 'November 2026', 'Desember 2026',
 ];
 
-function getDefaultData() {
+function getEmptyState() {
   return {
     iuranNominal: IURAN_NOMINAL,
-    warga: [
-      { id: 1, nama: 'Budi Santoso', nik: '3517091204780001', kk: '3517090101100001', hubungan: 'Kepala Keluarga', gender: 'Laki-laki', status: 'Tetap', hp: '081234567801', alamat: 'Jl. Tunggorono Indah Blok A No. 01' },
-      { id: 2, nama: 'Siti Aminah', nik: '3517095508820002', kk: '3517090101100001', hubungan: 'Istri', gender: 'Perempuan', status: 'Tetap', hp: '081234567802', alamat: 'Jl. Tunggorono Indah Blok A No. 01' },
-      { id: 3, nama: 'Ahmad Fauzi', nik: '3517091803850003', kk: '3517090101100002', hubungan: 'Kepala Keluarga', gender: 'Laki-laki', status: 'Tetap', hp: '081345678903', alamat: 'Jl. Tunggorono Indah Blok A No. 04' },
-      { id: 4, nama: 'Rina Wijaya', nik: '3517096109880004', kk: '3517090101100002', hubungan: 'Istri', gender: 'Perempuan', status: 'Tetap', hp: '081345678904', alamat: 'Jl. Tunggorono Indah Blok A No. 04' },
-      { id: 5, nama: 'Hendra Prasetyo', nik: '3517090511900005', kk: '3517090101100003', hubungan: 'Kepala Keluarga', gender: 'Laki-laki', status: 'Kontrak', hp: '085678901205', alamat: 'Jl. Tunggorono Indah Blok B No. 02' },
-      { id: 6, nama: 'Dewi Lestari', nik: '3517094207760006', kk: '3517090101100004', hubungan: 'Kepala Keluarga', gender: 'Perempuan', status: 'Tetap', hp: '082134567806', alamat: 'Jl. Tunggorono Indah Blok B No. 07' },
-      { id: 7, nama: 'Slamet Riyadi', nik: '3517092202700007', kk: '3517090101100005', hubungan: 'Kepala Keluarga', gender: 'Laki-laki', status: 'Tetap', hp: '081567890107', alamat: 'Jl. Tunggorono Indah Blok C No. 03' },
-      { id: 8, nama: 'Nadia Putri', nik: '3517095001030008', kk: '3517090101100001', hubungan: 'Anak', gender: 'Perempuan', status: 'Tetap', hp: '085234567808', alamat: 'Jl. Tunggorono Indah Blok A No. 01' },
-    ],
-    kas: [
-      { id: 1, tanggal: '2026-12-01', keterangan: 'Saldo Awal Kas RT Bulan Desember', kategori: 'Operasional RT', jenis: 'Masuk', nominal: 3450000 },
-      { id: 2, tanggal: '2026-12-05', keterangan: 'Iuran Warga Bulanan (4 KK)', kategori: 'Iuran Bulanan', jenis: 'Masuk', nominal: 120000 },
-      { id: 3, tanggal: '2026-12-10', keterangan: 'Pembayaran Petugas Pengangkut Sampah', kategori: 'Kebersihan & Sampah', jenis: 'Keluar', nominal: 350000 },
-      { id: 4, tanggal: '2026-12-14', keterangan: 'Penggantian 3 Lampu LED Jalan Blok B', kategori: 'Perbaikan Fasilitas', jenis: 'Keluar', nominal: 225000 },
-      { id: 5, tanggal: '2026-12-20', keterangan: 'Konsumsi Kerja Bakti & Ronda Malam', kategori: 'Keamanan / Ronda', jenis: 'Keluar', nominal: 150000 },
-    ],
-    iuran: {
-      'Desember 2026': ['3517090101100001', '3517090101100002', '3517090101100004', '3517090101100005'],
-      'November 2026': ['3517090101100001', '3517090101100002', '3517090101100003', '3517090101100004', '3517090101100005'],
-    },
-    surat: [
-      { id: 1, nomor: '014/RT01-RW06/XII/2026', tanggal: '2026-12-22', pemohon: 'Hendra Prasetyo', nik: '3517090511900005', alamat: 'Jl. Tunggorono Indah Blok B No. 02', jenis: 'Surat Keterangan Domisili', keperluan: 'Persyaratan administrasi perpanjangan rekening bank', status: 'Selesai' },
-      { id: 2, nomor: '015/RT01-RW06/XII/2026', tanggal: '2026-12-25', pemohon: 'Nadia Putri', nik: '3517095001030008', alamat: 'Jl. Tunggorono Indah Blok A No. 01', jenis: 'Surat Pengantar KTP / KK', keperluan: 'Pembuatan KTP baru / pembaruan data kependudukan', status: 'Diproses' },
-      { id: 3, nomor: '016/RT01-RW06/XII/2026', tanggal: '2026-12-26', pemohon: 'Dewi Lestari', nik: '3517094207760006', alamat: 'Jl. Tunggorono Indah Blok B No. 07', jenis: 'Surat Keterangan Usaha', keperluan: 'Pengajuan izin usaha mikro rumahan (UMKM)', status: 'Menunggu' },
-    ],
-    pengumuman: [
-      { id: 1, judul: 'Kerja Bakti Pembersihan Saluran Air Menjelang Musim Hujan', kategori: 'Kerja Bakti', tanggal: '2026-12-28', isi: 'Diharapkan kehadiran seluruh warga RT 01 RW 06 pada hari Minggu pukul 07.00 WIB membawa alat kebersihan masing-masing untuk membersihkan selokan di Blok A hingga Blok C.' },
-      { id: 2, judul: 'Rapat Koordinasi Akhir Tahun & Laporan Kas RT', kategori: 'Rapat RT', tanggal: '2026-12-30', isi: 'Bertempat di Pos Kamling / Balai Pertemuan RT 01 pukul 19.30 WIB. Agenda membahas laporan keuangan 2026 dan rencana program kerja 2027.' },
-      { id: 3, judul: 'Jadwal Posyandu Balita & Lansia Kelurahan Tunggorono', kategori: 'Kesehatan', tanggal: '2027-01-05', isi: 'Pelayanan pemeriksaan kesehatan rutin dan pemberian makanan tambahan dilaksanakan di Balai RW 06 mulai pukul 08.00 - 11.00 WIB.' },
-    ],
-    events: [
-      { id: 1, nama: 'Kerja Bakti Lingkungan RT 01', tanggal: '2026-12-28', waktu: '07.00 - 10.00 WIB', lokasi: 'Sepanjang Jalan Blok A - C', keterangan: 'Membawa sapu, cangkul, atau sabit.' },
-      { id: 2, nama: 'Malam Tirakatan & Doa Bersama Tahun Baru', tanggal: '2026-12-31', waktu: '19.30 WIB - Selesai', lokasi: 'Balai Pertemuan RT 01 RW 06', keterangan: 'Ramah tamah warga dan pembagian doorprize.' },
-      { id: 3, nama: 'Posyandu Balita & Lansia', tanggal: '2027-01-05', waktu: '08.00 - 11.00 WIB', lokasi: 'Balai RW 06 Tunggorono', keterangan: 'Membawa buku KIA / kartu pemeriksaan.' },
-    ],
-    laporan: [
-      { id: 1, tanggal: '2026-12-24', pelapor: 'Ahmad Fauzi', kategori: 'Infrastruktur', judul: 'Lampu PJU di pertigaan Blok A redup/berkedip', isi: 'Mohon pengecekan lampu penerangan jalan di pertigaan Blok A karena sering mati saat malam hari.', status: 'Ditindaklanjuti' },
-      { id: 2, tanggal: '2026-12-26', pelapor: 'Siti Aminah', kategori: 'Kebersihan', judul: 'Penumpukan daun kering di taman ujung Blok C', isi: 'Perlu pengangkutan tambahan atau dibersihkan bersama saat kerja bakti Minggu ini.', status: 'Baru' },
-    ],
-    ronda: [
-      { hari: 'Minggu', petugas: ['Budi Santoso', 'Slamet Riyadi', 'Rudi Hartono'] },
-      { hari: 'Senin', petugas: ['Ahmad Fauzi', 'Hendra Prasetyo', 'Agus Salim'] },
-      { hari: 'Selasa', petugas: ['Eko Susanto', 'Dwi Cahyo', 'Bambang P.'] },
-      { hari: 'Rabu', petugas: ['Wahyu Hidayat', 'Fajar Nugroho', 'Suyono'] },
-      { hari: 'Kamis', petugas: ['Teguh Karya', 'Andi Saputra', 'M. Yusuf'] },
-      { hari: 'Jumat', petugas: ['Heri Kurniawan', 'Joko Widodo', 'Supriadi'] },
-      { hari: 'Sabtu', petugas: ['Arif Rahman', 'Dani Pratama', 'Sugeng R.'] },
-    ],
-    pengurus: [
-      { jabatan: 'Ketua RT 01', nama: 'Budi Santoso', hp: '0812-3456-7801', tugas: 'Koordinasi umum warga & persetujuan surat pengantar' },
-      { jabatan: 'Sekretaris RT', nama: 'Ahmad Fauzi', hp: '0813-4567-8903', tugas: 'Administrasi kependudukan, surat-menyurat & notulensi' },
-      { jabatan: 'Bendahara RT', nama: 'Dewi Lestari', hp: '0821-3456-7806', tugas: 'Pengelolaan kas RT, iuran bulanan & laporan keuangan' },
-      { jabatan: 'Seksi Keamanan', nama: 'Slamet Riyadi', hp: '0815-6789-0107', tugas: 'Pengaturan jadwal ronda malam & ketertiban lingkungan' },
-      { jabatan: 'Seksi Kebersihan', nama: 'Hendra Prasetyo', hp: '0856-7890-1205', tugas: 'Koordinasi sampah, drainase & agenda kerja bakti' },
-      { jabatan: 'Seksi Sosial & PKK', nama: 'Siti Aminah', hp: '0812-3456-7802', tugas: 'Posyandu, dana sosial, duka cita & kegiatan ibu-ibu' },
-    ],
-    kontakDarurat: [
-      { nama: 'Ketua RW 06 Tunggorono', nomor: '0811-3344-5566', ket: 'Koordinasi tingkat RW' },
-      { nama: 'Kantor Kelurahan Tunggorono', nomor: '(0321) 861234', ket: 'Layanan administrasi kelurahan' },
-      { nama: 'Polsek / Bhabinkamtibmas', nomor: '110 / 0812-9988-7766', ket: 'Keamanan & ketertiban masyarakat' },
-      { nama: 'Pemadam Kebakaran (Damkar)', nomor: '113 / (0321) 861113', ket: 'Kedaruratan kebakaran & evakuasi' },
-      { nama: 'Puskesmas / Ambulans', nomor: '119 / (0321) 862345', ket: 'Pertolongan medis darurat' },
-      { nama: 'PLN Gangguan Listrik', nomor: '123', ket: 'Laporan pemadaman atau kabel putus' },
-    ],
-    inventaris: [
-      { id: 1, nama: 'Tenda Terop Hajatan (4x6m)', jumlah: 2, kondisi: 'Baik', lokasi: 'Gudang Pos Kamling', keterangan: 'Tersedia terpal dan rangka besi lengkap' },
-      { id: 2, nama: 'Kursi Plastik Warga', jumlah: 60, kondisi: 'Baik', lokasi: 'Gudang Pos Kamling', keterangan: 'Dipinjamkan gratis untuk acara warga RT 01' },
-      { id: 3, nama: 'Sound System & Mic Wireless', jumlah: 1, kondisi: 'Baik', lokasi: 'Rumah Ketua RT', keterangan: 'Untuk rapat RT, pengajian, dan kerja bakti' },
-      { id: 4, nama: 'Gerobak Sampah Lingkungan', jumlah: 2, kondisi: 'Rusak Ringan', lokasi: 'Pos Kebersihan Blok B', keterangan: 'Satu unit perlu penggantian ban dalam' },
-      { id: 5, nama: 'Peralatan Kerja Bakti (Cangkul & Sabit)', jumlah: 10, kondisi: 'Baik', lokasi: 'Gudang Pos Kamling', keterangan: 'Inventaris rutin kegiatan bersih lingkungan' },
-    ],
-    kematian: [
-      { id: 1, nama: 'H. Soekarno', alamat: 'Jl. Tunggorono Indah Blok A No. 08', tanggal: '2026-10-14', pemakaman: 'TPU Kelurahan Tunggorono' },
-      { id: 2, nama: 'Hj. Sumiyati', alamat: 'Jl. Tunggorono Indah Blok C No. 05', tanggal: '2026-11-22', pemakaman: 'TPU Islam Tunggorono' },
-    ],
+    warga: [],
+    kas: [],
+    iuran: {},
+    surat: [],
+    pengumuman: [],
+    events: [],
+    laporan: [],
+    ronda: [],
+    pengurus: [],
+    kontakDarurat: [],
+    inventaris: [],
+    kematian: [],
+    admins: [],
+    statistikWarga: { total_warga: 0, total_kk: 0 },
   };
 }
 
-function getDefaultAdmins() {
-  return [
-    {
-      id: 1,
-      username: 'admin',
-      password: 'admin123',
-      nama: 'Budi Santoso',
-      jabatan: 'Ketua RT 01',
-      isPrimary: true,
-      createdAt: '2026-01-01',
-    },
-  ];
+/* --- MAPPING SNAKE_CASE SUPABASE <-> CAMELCASE FRONTEND --- */
+function mapWargaFromDb(r) {
+  return {
+    id: r.id,
+    nama: r.nama || '',
+    nik: r.nik || '',
+    kk: r.kk || '',
+    hubungan: r.hubungan || 'Lainnya',
+    gender: r.gender || 'Laki-laki',
+    status: r.status || 'Tetap',
+    hp: r.hp || '',
+    alamat: r.alamat || '',
+  };
 }
 
-function loadState() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (!parsed.events) parsed.events = getDefaultData().events;
-      if (!parsed.iuranNominal) parsed.iuranNominal = IURAN_NOMINAL;
-      if (!parsed.inventaris) parsed.inventaris = getDefaultData().inventaris;
-      if (!parsed.kematian) parsed.kematian = getDefaultData().kematian;
-      return parsed;
-    }
-  } catch (e) {
-    console.warn('Gagal membaca localStorage, menggunakan data default.', e);
+function mapWargaToDb(w) {
+  return {
+    nama: w.nama,
+    nik: w.nik,
+    kk: w.kk,
+    hubungan: w.hubungan,
+    gender: w.gender,
+    status: w.status,
+    hp: w.hp || '',
+    alamat: w.alamat,
+  };
+}
+
+function mapPengumumanFromDb(r) {
+  return {
+    id: r.id,
+    judul: r.judul || '',
+    kategori: r.kategori || 'Umum',
+    tanggal: r.tanggal || '',
+    isi: r.isi || '',
+    lampiran: r.lampiran_url || '',
+    lampiranNama: r.lampiran_nama || '',
+  };
+}
+
+function mapPengumumanToDb(p) {
+  return {
+    judul: p.judul,
+    kategori: p.kategori,
+    tanggal: p.tanggal,
+    isi: p.isi,
+    lampiran_url: p.lampiran || '',
+    lampiran_nama: p.lampiranNama || '',
+  };
+}
+
+function mapEventFromDb(r) {
+  return {
+    id: r.id,
+    nama: r.nama || '',
+    tanggal: r.tanggal || '',
+    waktu: r.waktu || '',
+    lokasi: r.lokasi || '',
+    keterangan: r.keterangan || '',
+    lampiran: r.lampiran_url || '',
+    lampiranNama: r.lampiran_nama || '',
+  };
+}
+
+function mapEventToDb(ev) {
+  return {
+    nama: ev.nama,
+    tanggal: ev.tanggal,
+    waktu: ev.waktu,
+    lokasi: ev.lokasi,
+    keterangan: ev.keterangan,
+    lampiran_url: ev.lampiran || '',
+    lampiran_nama: ev.lampiranNama || '',
+  };
+}
+
+function mapLaporanFromDb(r) {
+  return {
+    id: r.id,
+    tanggal: r.tanggal || '',
+    pelapor: r.pelapor || '',
+    kategori: r.kategori || 'Umum',
+    judul: r.judul || '',
+    isi: r.isi || '',
+    foto: r.foto_url || '',
+    status: r.status || 'Baru',
+  };
+}
+
+function mapRondaFromDb(r) {
+  let petugas = [];
+  if (Array.isArray(r.petugas)) {
+    petugas = r.petugas;
+  } else if (typeof r.petugas === 'string' && r.petugas.trim()) {
+    petugas = r.petugas.split(',').map((s) => s.trim()).filter(Boolean);
   }
-  const def = getDefaultData();
-  saveState(def);
-  return def;
+  return {
+    id: r.id,
+    hari: r.hari || '',
+    petugas,
+  };
 }
 
-function saveState(data) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+function mapIuranFromRows(rows) {
+  const grouped = {};
+  (rows || []).forEach((row) => {
+    const bulan = row.bulan;
+    const kk = row.no_kk;
+    if (!bulan || !kk) return;
+    if (!grouped[bulan]) grouped[bulan] = [];
+    if (!grouped[bulan].includes(kk)) grouped[bulan].push(kk);
+  });
+  return grouped;
 }
 
-function getAdmins() {
+function mapAdminFromDb(r) {
+  return {
+    id: r.id,
+    nama: r.nama || '',
+    username: r.username || '',
+    jabatan: r.jabatan || 'Pengurus RT',
+    isPrimary: Boolean(r.is_primary),
+    createdAt: r.created_at ? String(r.created_at).slice(0, 10) : '',
+  };
+}
+
+async function safeQuery(promiseFactory, fallback = []) {
   try {
-    const raw = localStorage.getItem(ADMINS_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    const { data, error } = await promiseFactory();
+    if (error) {
+      console.warn('Supabase query warning:', error.message || error);
+      return fallback;
     }
-  } catch (e) {
-    console.warn('Gagal membaca data admin.', e);
+    return data ?? fallback;
+  } catch (err) {
+    console.warn('Supabase query error:', err);
+    return fallback;
   }
-  const def = getDefaultAdmins();
-  saveAdmins(def);
-  return def;
 }
 
-function saveAdmins(admins) {
-  localStorage.setItem(ADMINS_KEY, JSON.stringify(admins));
+async function fetchPublicState() {
+  const next = getEmptyState();
+  if (typeof sb === 'undefined') return next;
+
+  const [
+    pengaturanRows,
+    kasRows,
+    iuranRows,
+    pengumumanRows,
+    eventRows,
+    laporanRows,
+    rondaRows,
+    pengurusRows,
+    kontakRows,
+    inventarisRows,
+    kematianRows,
+    statistikWargaRes,
+  ] = await Promise.all([
+    safeQuery(() => sb.from('pengaturan').select('*').eq('key', 'iuran_nominal'), []),
+    safeQuery(() => sb.from('kas').select('*').order('tanggal', { ascending: false }).order('id', { ascending: false }), []),
+    safeQuery(() => sb.from('iuran').select('*'), []),
+    safeQuery(() => sb.from('pengumuman').select('*').order('tanggal', { ascending: false }), []),
+    safeQuery(() => sb.from('events').select('*').order('tanggal', { ascending: true }), []),
+    safeQuery(() => sb.from('laporan').select('*').order('tanggal', { ascending: false }).order('id', { ascending: false }), []),
+    safeQuery(() => sb.from('ronda').select('*').order('id', { ascending: true }), []),
+    safeQuery(() => sb.from('pengurus').select('*').order('id', { ascending: true }), []),
+    safeQuery(() => sb.from('kontak_darurat').select('*').order('id', { ascending: true }), []),
+    safeQuery(() => sb.from('inventaris').select('*').order('id', { ascending: false }), []),
+    safeQuery(() => sb.from('kematian').select('*').order('tanggal', { ascending: false }), []),
+    safeQuery(() => sb.rpc('get_statistik_warga'), null),
+  ]);
+
+  if (pengaturanRows.length > 0 && pengaturanRows[0].value) {
+    next.iuranNominal = Number(pengaturanRows[0].value) || IURAN_NOMINAL;
+  }
+  next.kas = kasRows;
+  next.iuran = mapIuranFromRows(iuranRows);
+  next.pengumuman = pengumumanRows.map(mapPengumumanFromDb);
+  next.events = eventRows.map(mapEventFromDb);
+  next.laporan = laporanRows.map(mapLaporanFromDb);
+  next.ronda = rondaRows.map(mapRondaFromDb);
+  next.pengurus = pengurusRows;
+  next.kontakDarurat = kontakRows;
+  next.inventaris = inventarisRows;
+  next.kematian = kematianRows;
+  if (statistikWargaRes && typeof statistikWargaRes === 'object') {
+    next.statistikWarga = {
+      total_warga: Number(statistikWargaRes.total_warga || 0),
+      total_kk: Number(statistikWargaRes.total_kk || 0),
+    };
+  }
+
+  return next;
 }
 
+async function fetchAdminState() {
+  const next = getEmptyState();
+  if (typeof sb === 'undefined') return next;
+
+  const [
+    pengaturanRows,
+    wargaRows,
+    kasRows,
+    iuranRows,
+    suratRows,
+    pengumumanRows,
+    eventRows,
+    laporanRows,
+    rondaRows,
+    pengurusRows,
+    kontakRows,
+    inventarisRows,
+    kematianRows,
+    adminRows,
+  ] = await Promise.all([
+    safeQuery(() => sb.from('pengaturan').select('*').eq('key', 'iuran_nominal'), []),
+    safeQuery(() => sb.from('warga').select('*').order('id', { ascending: false }), []),
+    safeQuery(() => sb.from('kas').select('*').order('tanggal', { ascending: false }).order('id', { ascending: false }), []),
+    safeQuery(() => sb.from('iuran').select('*'), []),
+    safeQuery(() => sb.from('surat').select('*').order('tanggal', { ascending: false }).order('id', { ascending: false }), []),
+    safeQuery(() => sb.from('pengumuman').select('*').order('tanggal', { ascending: false }), []),
+    safeQuery(() => sb.from('events').select('*').order('tanggal', { ascending: true }), []),
+    safeQuery(() => sb.from('laporan').select('*').order('tanggal', { ascending: false }).order('id', { ascending: false }), []),
+    safeQuery(() => sb.from('ronda').select('*').order('id', { ascending: true }), []),
+    safeQuery(() => sb.from('pengurus').select('*').order('id', { ascending: true }), []),
+    safeQuery(() => sb.from('kontak_darurat').select('*').order('id', { ascending: true }), []),
+    safeQuery(() => sb.from('inventaris').select('*').order('id', { ascending: false }), []),
+    safeQuery(() => sb.from('kematian').select('*').order('tanggal', { ascending: false }), []),
+    safeQuery(() => sb.from('admin_profiles').select('*').order('id', { ascending: true }), []),
+  ]);
+
+  if (pengaturanRows.length > 0 && pengaturanRows[0].value) {
+    next.iuranNominal = Number(pengaturanRows[0].value) || IURAN_NOMINAL;
+  }
+  next.warga = wargaRows.map(mapWargaFromDb);
+  next.kas = kasRows;
+  next.iuran = mapIuranFromRows(iuranRows);
+  next.surat = suratRows;
+  next.pengumuman = pengumumanRows.map(mapPengumumanFromDb);
+  next.events = eventRows.map(mapEventFromDb);
+  next.laporan = laporanRows.map(mapLaporanFromDb);
+  next.ronda = rondaRows.map(mapRondaFromDb);
+  next.pengurus = pengurusRows;
+  next.kontakDarurat = kontakRows;
+  next.inventaris = inventarisRows;
+  next.kematian = kematianRows;
+  next.admins = adminRows.map(mapAdminFromDb);
+
+  return next;
+}
+
+/* --- SESSION & LOCAL SURAT HISTORY --- */
 function getSession() {
   try {
     const raw = localStorage.getItem(SESSION_KEY);
@@ -171,7 +304,7 @@ function clearSession() {
   localStorage.removeItem(SESSION_KEY);
 }
 
-function getMySuratIds() {
+function getMySuratHistory() {
   try {
     const raw = localStorage.getItem(MY_SURAT_KEY);
     const parsed = raw ? JSON.parse(raw) : [];
@@ -181,14 +314,58 @@ function getMySuratIds() {
   }
 }
 
-function addMySuratId(id) {
-  const ids = getMySuratIds();
-  if (!ids.includes(id)) {
-    ids.push(id);
-    localStorage.setItem(MY_SURAT_KEY, JSON.stringify(ids));
+function saveMySuratHistoryItem(suratItem) {
+  const list = getMySuratHistory();
+  list.unshift(suratItem);
+  localStorage.setItem(MY_SURAT_KEY, JSON.stringify(list));
+}
+
+function syncMySuratHistoryFromRows(remoteRows) {
+  if (!Array.isArray(remoteRows) || remoteRows.length === 0) return;
+  const list = getMySuratHistory();
+  let changed = false;
+  const updated = list.map((localItem) => {
+    const match = remoteRows.find(
+      (r) =>
+        (r.id && localItem.id && r.id === localItem.id) ||
+        (r.nomor === localItem.nomor && r.nik === localItem.nik)
+    );
+    if (match && (match.status !== localItem.status || match.id !== localItem.id)) {
+      changed = true;
+      return { ...localItem, id: match.id || localItem.id, status: match.status };
+    }
+    return localItem;
+  });
+  if (changed) {
+    localStorage.setItem(MY_SURAT_KEY, JSON.stringify(updated));
   }
 }
 
+function getDeletedSurat() {
+  try {
+    const raw = localStorage.getItem(DELETED_SURAT_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function addDeletedSurat(suratItem) {
+  const list = getDeletedSurat().filter((x) => x.id !== suratItem.id);
+  list.unshift({
+    ...suratItem,
+    deletedAt: new Date().toISOString(),
+  });
+  localStorage.setItem(DELETED_SURAT_KEY, JSON.stringify(list));
+}
+
+function removeDeletedSurat(id) {
+  const list = getDeletedSurat().filter((x) => x.id !== id);
+  localStorage.setItem(DELETED_SURAT_KEY, JSON.stringify(list));
+}
+
+/* --- UTILITIES --- */
 function escapeHtml(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;')
@@ -264,7 +441,6 @@ function showUndoToast(msg, onUndo) {
     clearTimeout(timer);
     el.remove();
     onUndo();
-    showToast('Data berhasil dikembalikan.');
   });
 
   el.appendChild(text);
@@ -273,14 +449,17 @@ function showUndoToast(msg, onUndo) {
 }
 
 function downloadExcel(filename, sheetName, headers, rows) {
+  if (!rows || rows.length === 0) {
+    showToast('Tidak ada data yang tersedia untuk diunduh.');
+    return false;
+  }
   if (typeof XLSX === 'undefined') {
     alert('Library Excel belum termuat. Pastikan koneksi internet aktif.');
-    return;
+    return false;
   }
   const worksheetData = [headers, ...rows.map((r) => r.map((c) => (c == null ? '' : String(c))))];
   const ws = XLSX.utils.aoa_to_sheet(worksheetData);
 
-  // Atur lebar kolom otomatis agar semua tulisan terbaca rapi
   ws['!cols'] = headers.map((header, colIdx) => {
     const maxLen = worksheetData.reduce((max, row) => {
       const val = row[colIdx] ? String(row[colIdx]) : '';
@@ -289,12 +468,12 @@ function downloadExcel(filename, sheetName, headers, rows) {
     return { wch: Math.max(12, maxLen + 4) };
   });
 
-  // Beri tinggi baris header sedikit lebih lega
   ws['!rows'] = [{ hpt: 22 }];
 
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, sheetName.slice(0, 31));
   XLSX.writeFile(wb, filename);
+  return true;
 }
 
 function openModal(id) {
@@ -328,16 +507,23 @@ function dataUrlToBlobUrl(dataUrl) {
   return activeLampiranBlobUrl;
 }
 
-function previewLampiran(dataUrl, fileName, title) {
+function previewLampiran(urlOrDataUrl, fileName, title) {
   const titleEl = document.getElementById('modalLampiranTitle');
   const bodyEl = document.getElementById('modalLampiranBody');
   const downloadBtn = document.getElementById('btnDownloadLampiran');
-  if (!titleEl || !bodyEl || !downloadBtn) return;
+  if (!titleEl || !bodyEl || !downloadBtn || !urlOrDataUrl) return;
 
   titleEl.textContent = title || 'Pratinjau Surat';
 
-  const isPdf = dataUrl.startsWith('data:application/pdf') || (fileName || '').toLowerCase().endsWith('.pdf');
-  const viewUrl = isPdf ? dataUrlToBlobUrl(dataUrl) : dataUrl;
+  const cleanUrl = urlOrDataUrl.split('?')[0].toLowerCase();
+  const isPdf =
+    urlOrDataUrl.startsWith('data:application/pdf') ||
+    cleanUrl.endsWith('.pdf') ||
+    (fileName || '').toLowerCase().endsWith('.pdf');
+
+  const viewUrl = urlOrDataUrl.startsWith('data:') && isPdf
+    ? dataUrlToBlobUrl(urlOrDataUrl)
+    : urlOrDataUrl;
 
   downloadBtn.href = viewUrl;
   downloadBtn.download = fileName || (isPdf ? 'lampiran-surat.pdf' : 'lampiran-surat.jpg');
@@ -360,7 +546,7 @@ function previewLampiran(dataUrl, fileName, title) {
 
 function getUniqueKKList(state) {
   const map = new Map();
-  state.warga.forEach((w) => {
+  (state.warga || []).forEach((w) => {
     if (!map.has(w.kk)) {
       map.set(w.kk, { kk: w.kk, kepala: w.nama, alamat: w.alamat });
     } else if (w.hubungan === 'Kepala Keluarga') {
@@ -383,7 +569,7 @@ function getHubunganLabel(warga, allWarga) {
 function getSaldoKas(state) {
   let masuk = 0;
   let keluar = 0;
-  state.kas.forEach((k) => {
+  (state.kas || []).forEach((k) => {
     if (k.jenis === 'Masuk') masuk += Number(k.nominal);
     else keluar += Number(k.nominal);
   });

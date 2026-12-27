@@ -1,8 +1,3 @@
-const session = getSession();
-if (!session) {
-  window.location.href = 'login.html';
-}
-
 const ADMIN_META = {
   dashboard: { title: 'Ringkasan Admin', subtitle: 'Pusat kendali pengurus RT 01 RW 06 Kelurahan Tunggorono' },
   keuangan: { title: 'Kelola Kas & Iuran', subtitle: 'Catat transaksi kas dan kelola iuran bulanan per KK' },
@@ -17,8 +12,9 @@ const ADMIN_META = {
   admins: { title: 'Kelola Akun Admin', subtitle: 'Daftarkan admin baru dan kelola akses pengurus' },
 };
 
-let state = loadState();
+let state = getEmptyState();
 let currentPage = 'dashboard';
+let currentSession = getSession();
 
 function navigateTo(page) {
   currentPage = page;
@@ -215,7 +211,7 @@ function renderRonda() {
         ${r.petugas.map((pt) => `<li>• ${escapeHtml(pt)}</li>`).join('')}
       </ul>
     </div>
-  `).join('');
+  `).join('') || '<div class="empty-state">Jadwal ronda belum tersedia.</div>';
 }
 
 function renderSurat() {
@@ -298,15 +294,15 @@ function renderLaporan() {
       </div>
       <div class="feed-item-meta">Pelapor: ${escapeHtml(l.pelapor)} • ${formatTanggal(l.tanggal)}</div>
       <div style="font-size:0.9rem; color:#334155;">${escapeHtml(l.isi)}</div>
-      ${l.foto ? `<div style="margin-top:0.5rem;"><img src="${l.foto}" alt="Foto laporan" style="max-width:240px; max-height:180px; border-radius:8px; border:1px solid var(--border); object-fit:cover;" /></div>` : ''}
+      ${l.foto ? `<div style="margin-top:0.5rem;"><img src="${escapeHtml(l.foto)}" alt="Foto laporan" style="max-width:240px; max-height:180px; border-radius:8px; border:1px solid var(--border); object-fit:cover;" /></div>` : ''}
     </div>
   `).join('') || '<div class="empty-state">Belum ada laporan warga.</div>';
 }
 
 function renderAdmins() {
-  const admins = getAdmins();
+  const admins = state.admins || [];
   document.getElementById('tbodyAdmins').innerHTML = admins.map((a) => {
-    const isSelf = session && a.username === session.username;
+    const isSelf = currentSession && a.username === currentSession.username;
     return `
       <tr>
         <td style="font-weight:700;">${escapeHtml(a.nama)} ${isSelf ? '<span class="badge badge-teal">Anda</span>' : ''}</td>
@@ -320,7 +316,7 @@ function renderAdmins() {
         </td>
       </tr>
     `;
-  }).join('');
+  }).join('') || '<tr><td colspan="5" class="empty-state">Belum ada profil admin terdaftar.</td></tr>';
 }
 
 function renderInventaris() {
@@ -377,12 +373,16 @@ function renderAll() {
   renderAdmins();
 }
 
+async function refreshAdminData() {
+  state = await fetchAdminState();
+  renderAll();
+}
+
 let pendingDeleteAction = null;
 
-function deleteWithUndo(list, id, label, onAfter) {
-  const idx = list.findIndex((item) => item.id === id);
-  if (idx === -1) return;
-  const item = list[idx];
+function deleteWithUndoSupabase({ table, id, label, list, toDbRestore }) {
+  const item = (list || []).find((x) => x.id === id);
+  if (!item) return;
   const itemName = item.nama || item.judul || item.keterangan || item.nomor || item.username || '';
 
   document.getElementById('confirmDeleteTitle').textContent = `Hapus ${label}?`;
@@ -390,15 +390,25 @@ function deleteWithUndo(list, id, label, onAfter) {
     ? `${escapeHtml(label)} <strong>${escapeHtml(itemName)}</strong> akan dihapus.`
     : `${escapeHtml(label)} yang dipilih akan dihapus.`;
 
-  pendingDeleteAction = () => {
-    const currentIdx = list.findIndex((x) => x.id === id);
-    if (currentIdx === -1) return;
-    const [removed] = list.splice(currentIdx, 1);
-    onAfter();
-    showUndoToast(`${label} dihapus.`, () => {
-      list.splice(currentIdx, 0, removed);
-      onAfter();
-    });
+  pendingDeleteAction = async () => {
+    try {
+      const { error } = await sb.from(table).delete().eq('id', id);
+      if (error) throw error;
+      await refreshAdminData();
+      showUndoToast(`${label} dihapus.`, async () => {
+        try {
+          const restorePayload = toDbRestore(item);
+          const { error: restoreErr } = await sb.from(table).insert(restorePayload);
+          if (restoreErr) throw restoreErr;
+          await refreshAdminData();
+          showToast('Data berhasil dikembalikan.');
+        } catch (err) {
+          alert('Gagal mengembalikan data: ' + (err.message || 'Terjadi kesalahan.'));
+        }
+      });
+    } catch (err) {
+      alert(`Gagal menghapus ${label.toLowerCase()}: ` + (err.message || 'Terjadi kesalahan.'));
+    }
   };
 
   openModal('modalConfirmDelete');
@@ -406,21 +416,40 @@ function deleteWithUndo(list, id, label, onAfter) {
 
 /* --- GLOBAL ACTIONS --- */
 window.deleteKas = function (id) {
-  deleteWithUndo(state.kas, id, 'Transaksi kas', () => {
-    saveState(state);
-    renderAll();
+  deleteWithUndoSupabase({
+    table: 'kas',
+    id,
+    label: 'Transaksi kas',
+    list: state.kas,
+    toDbRestore: (k) => ({
+      tanggal: k.tanggal,
+      keterangan: k.keterangan,
+      kategori: k.kategori,
+      jenis: k.jenis,
+      nominal: k.nominal,
+    }),
   });
 };
 
-window.toggleIuran = function (bulan, kk, kepala) {
+const togglingIuranKeys = new Set();
+
+window.toggleIuran = async function (bulan, kk, kepala) {
+  const lockKey = `${bulan}::${kk}`;
+  if (togglingIuranKeys.has(lockKey)) return;
+  togglingIuranKeys.add(lockKey);
+
   if (!state.iuran[bulan]) state.iuran[bulan] = [];
-  const idx = state.iuran[bulan].indexOf(kk);
+  const paidList = state.iuran[bulan];
+  const prevIdx = paidList.indexOf(kk);
+  const wasPaid = prevIdx !== -1;
   const nominalIuran = state.iuranNominal || IURAN_NOMINAL;
   const kasKeterangan = `Iuran ${bulan} - KK ${kepala}`;
 
-  if (idx === -1) {
-    state.iuran[bulan].push(kk);
-    state.kas.push({
+  // Optimistic UI update agar respons tombol langsung terasa instan
+  const prevKasSnapshot = [...state.kas];
+  if (!wasPaid) {
+    paidList.push(kk);
+    state.kas.unshift({
       id: Date.now(),
       tanggal: getTodayLocalISO(),
       keterangan: kasKeterangan,
@@ -428,17 +457,15 @@ window.toggleIuran = function (bulan, kk, kepala) {
       jenis: 'Masuk',
       nominal: nominalIuran,
     });
-    showToast(`Iuran ${kepala} (${bulan}) ditandai lunas & dicatat ke kas.`);
   } else {
-    state.iuran[bulan].splice(idx, 1);
+    paidList.splice(prevIdx, 1);
     const kasIdx = state.kas.findIndex(
       (k) => k.jenis === 'Masuk' && k.kategori === 'Iuran Bulanan' && k.keterangan === kasKeterangan
     );
     if (kasIdx !== -1) {
       state.kas.splice(kasIdx, 1);
     } else {
-      // Jika berasal dari data awal gabungan, catat pengurangan kas
-      state.kas.push({
+      state.kas.unshift({
         id: Date.now(),
         tanggal: getTodayLocalISO(),
         keterangan: `Pembatalan Iuran ${bulan} - KK ${kepala}`,
@@ -447,14 +474,84 @@ window.toggleIuran = function (bulan, kk, kepala) {
         nominal: nominalIuran,
       });
     }
-    showToast(`Status lunas ${kepala} (${bulan}) dibatalkan & pemasukan kas dikurangi.`);
   }
-  saveState(state);
-  renderAll();
+  renderKeuangan();
+  renderDashboard();
+
+  try {
+    if (!wasPaid) {
+      const { error: errIuran } = await sb.from('iuran').insert({ bulan, no_kk: kk });
+      if (errIuran) throw errIuran;
+
+      const { data: kasData, error: errKas } = await sb
+        .from('kas')
+        .insert({
+          tanggal: getTodayLocalISO(),
+          keterangan: kasKeterangan,
+          kategori: 'Iuran Bulanan',
+          jenis: 'Masuk',
+          nominal: nominalIuran,
+        })
+        .select()
+        .single();
+      if (errKas) throw errKas;
+
+      if (kasData) {
+        state.kas[0] = kasData;
+        renderKeuangan();
+      }
+      showToast(`Iuran ${kepala} (${bulan}) ditandai lunas & dicatat ke kas.`);
+    } else {
+      const { error: errDelIuran } = await sb.from('iuran').delete().eq('bulan', bulan).eq('no_kk', kk);
+      if (errDelIuran) throw errDelIuran;
+
+      const kasMatch = prevKasSnapshot.find(
+        (k) => k.jenis === 'Masuk' && k.kategori === 'Iuran Bulanan' && k.keterangan === kasKeterangan
+      );
+      if (kasMatch) {
+        const { error: errDelKas } = await sb.from('kas').delete().eq('id', kasMatch.id);
+        if (errDelKas) throw errDelKas;
+      } else {
+        const { data: cancelData, error: errCancelKas } = await sb
+          .from('kas')
+          .insert({
+            tanggal: getTodayLocalISO(),
+            keterangan: `Pembatalan Iuran ${bulan} - KK ${kepala}`,
+            kategori: 'Iuran Bulanan',
+            jenis: 'Keluar',
+            nominal: nominalIuran,
+          })
+          .select()
+          .single();
+        if (errCancelKas) throw errCancelKas;
+        if (cancelData) {
+          state.kas[0] = cancelData;
+          renderKeuangan();
+        }
+      }
+      showToast(`Status lunas ${kepala} (${bulan}) dibatalkan & pemasukan kas dikurangi.`);
+    }
+  } catch (err) {
+    // Rollback jika gagal menyimpan ke Supabase
+    if (!wasPaid) {
+      const idx = state.iuran[bulan].indexOf(kk);
+      if (idx !== -1) state.iuran[bulan].splice(idx, 1);
+    } else if (!state.iuran[bulan].includes(kk)) {
+      state.iuran[bulan].push(kk);
+    }
+    state.kas = prevKasSnapshot;
+    renderKeuangan();
+    renderDashboard();
+    alert('Gagal memperbarui iuran: ' + (err.message || 'Terjadi kesalahan.'));
+  } finally {
+    togglingIuranKeys.delete(lockKey);
+  }
 };
 
 let pendingPengumumanLampiran = null;
+let pendingPengumumanFile = null;
 let pendingEventLampiran = null;
+let pendingEventFile = null;
 
 window.previewPengumumanLampiran = function (id) {
   const p = state.pengumuman.find((item) => item.id === id);
@@ -476,6 +573,7 @@ window.editPengumuman = function (id) {
   document.getElementById('pengumumanTanggal').value = p.tanggal;
   document.getElementById('pengumumanIsi').value = p.isi;
   document.getElementById('pengumumanLampiran').value = '';
+  pendingPengumumanFile = null;
   pendingPengumumanLampiran = p.lampiran ? { data: p.lampiran, nama: p.lampiranNama } : null;
   document.getElementById('pengumumanLampiranInfo').textContent = p.lampiranNama ? `File saat ini: ${p.lampiranNama}` : '';
   document.getElementById('btnHapusPengumumanLampiran').style.display = p.lampiran ? 'inline-flex' : 'none';
@@ -483,9 +581,12 @@ window.editPengumuman = function (id) {
 };
 
 window.deletePengumuman = function (id) {
-  deleteWithUndo(state.pengumuman, id, 'Pengumuman', () => {
-    saveState(state);
-    renderAll();
+  deleteWithUndoSupabase({
+    table: 'pengumuman',
+    id,
+    label: 'Pengumuman',
+    list: state.pengumuman,
+    toDbRestore: mapPengumumanToDb,
   });
 };
 
@@ -500,6 +601,7 @@ window.editEvent = function (id) {
   document.getElementById('eventLokasi').value = ev.lokasi;
   document.getElementById('eventKeterangan').value = ev.keterangan;
   document.getElementById('eventLampiran').value = '';
+  pendingEventFile = null;
   pendingEventLampiran = ev.lampiran ? { data: ev.lampiran, nama: ev.lampiranNama } : null;
   document.getElementById('eventLampiranInfo').textContent = ev.lampiranNama ? `File saat ini: ${ev.lampiranNama}` : '';
   document.getElementById('btnHapusEventLampiran').style.display = ev.lampiran ? 'inline-flex' : 'none';
@@ -507,10 +609,12 @@ window.editEvent = function (id) {
 };
 
 window.deleteEvent = function (id) {
-  if (!state.events) return;
-  deleteWithUndo(state.events, id, 'Acara', () => {
-    saveState(state);
-    renderAll();
+  deleteWithUndoSupabase({
+    table: 'events',
+    id,
+    label: 'Acara',
+    list: state.events,
+    toDbRestore: mapEventToDb,
   });
 };
 
@@ -523,21 +627,110 @@ window.editRonda = function (hari) {
   openModal('modalRonda');
 };
 
-window.updateStatusSurat = function (id, status) {
-  const item = state.surat.find((s) => s.id === id);
-  if (item) {
-    item.status = status;
-    saveState(state);
-    renderAll();
+window.updateStatusSurat = async function (id, status) {
+  try {
+    const { error } = await sb.from('surat').update({ status }).eq('id', id);
+    if (error) throw error;
+    await refreshAdminData();
     showToast(`Status surat diubah menjadi "${status}".`);
+  } catch (err) {
+    alert('Gagal memperbarui status surat: ' + (err.message || 'Terjadi kesalahan.'));
   }
 };
 
 window.deleteSurat = function (id) {
-  deleteWithUndo(state.surat, id, 'Surat', () => {
-    saveState(state);
-    renderAll();
-  });
+  const item = (state.surat || []).find((x) => x.id === id);
+  if (!item) return;
+
+  document.getElementById('confirmDeleteTitle').textContent = 'Hapus Surat?';
+  document.getElementById('confirmDeleteDesc').innerHTML = `Surat <strong>${escapeHtml(item.nomor || item.pemohon)}</strong> akan dipindahkan ke Arsip Surat Terhapus.`;
+
+  pendingDeleteAction = async () => {
+    try {
+      const { error } = await sb.from('surat').delete().eq('id', id);
+      if (error) throw error;
+      addDeletedSurat(item);
+      await refreshAdminData();
+      showUndoToast('Surat dipindahkan ke arsip terhapus.', async () => {
+        try {
+          const { error: restoreErr } = await sb.from('surat').insert({
+            nomor: item.nomor,
+            tanggal: item.tanggal,
+            pemohon: item.pemohon,
+            nik: item.nik,
+            jenis: item.jenis,
+            alamat: item.alamat,
+            keperluan: item.keperluan,
+            status: item.status,
+          });
+          if (restoreErr) throw restoreErr;
+          removeDeletedSurat(item.id);
+          await refreshAdminData();
+          showToast('Surat berhasil dikembalikan.');
+        } catch (err) {
+          alert('Gagal mengembalikan surat: ' + (err.message || 'Terjadi kesalahan.'));
+        }
+      });
+    } catch (err) {
+      alert('Gagal menghapus surat: ' + (err.message || 'Terjadi kesalahan.'));
+    }
+  };
+
+  openModal('modalConfirmDelete');
+};
+
+function renderSuratTerhapus() {
+  const list = getDeletedSurat();
+  document.getElementById('tbodySuratTerhapus').innerHTML = list.map((s) => `
+    <tr>
+      <td>
+        <div style="font-weight:700;">${escapeHtml(s.nomor)}</div>
+        <div style="font-size:0.78rem; color:var(--text-muted);">${formatTanggal(s.tanggal)}</div>
+      </td>
+      <td>
+        <div style="font-weight:600;">${escapeHtml(s.pemohon)}</div>
+        <div style="font-size:0.78rem; color:var(--text-muted);">NIK: ${escapeHtml(s.nik)}</div>
+      </td>
+      <td>${escapeHtml(s.jenis)}</td>
+      <td style="max-width:220px;">${escapeHtml(s.keperluan)}</td>
+      <td>
+        <div style="display:flex; gap:0.35rem;">
+          <button class="btn btn-primary btn-sm" onclick="restoreSurat(${s.id})">Kembalikan</button>
+          <button class="btn btn-danger-outline btn-sm" onclick="hardDeleteSurat(${s.id})">Hapus Permanen</button>
+        </div>
+      </td>
+    </tr>
+  `).join('') || '<tr><td colspan="5" class="empty-state">Tidak ada surat yang terhapus.</td></tr>';
+}
+
+window.restoreSurat = async function (id) {
+  const item = getDeletedSurat().find((s) => s.id === id);
+  if (!item) return;
+  try {
+    const { error } = await sb.from('surat').insert({
+      nomor: item.nomor,
+      tanggal: item.tanggal,
+      pemohon: item.pemohon,
+      nik: item.nik,
+      jenis: item.jenis,
+      alamat: item.alamat,
+      keperluan: item.keperluan,
+      status: item.status || 'Menunggu',
+    });
+    if (error) throw error;
+    removeDeletedSurat(id);
+    renderSuratTerhapus();
+    await refreshAdminData();
+    showToast(`Surat ${item.nomor} berhasil dikembalikan.`);
+  } catch (err) {
+    alert('Gagal mengembalikan surat: ' + (err.message || 'Terjadi kesalahan.'));
+  }
+};
+
+window.hardDeleteSurat = function (id) {
+  removeDeletedSurat(id);
+  renderSuratTerhapus();
+  showToast('Surat dihapus permanen dari arsip.');
 };
 
 window.previewSurat = function (id) {
@@ -557,7 +750,7 @@ window.previewSurat = function (id) {
     <table class="surat-table">
       <tr><td style="width:160px;">Nama Lengkap</td><td style="width:16px;">:</td><td><strong>${escapeHtml(s.pemohon)}</strong></td></tr>
       <tr><td>NIK</td><td>:</td><td>${escapeHtml(s.nik)}</td></tr>
-      <tr><td>Alamat</td><td>:</td><td>${escapeHtml(s.alamat)}, RT 01 RW 06 Kel. Tunggorono</td></tr>
+      <tr><td>Alamat</td><td>:</td><td>${escapeHtml(s.alamat)}</td></tr>
       <tr><td>Keperluan</td><td>:</td><td>${escapeHtml(s.keperluan)}</td></tr>
     </table>
     <p>Demikian surat pengantar/keterangan ini dibuat dengan sebenarnya agar dapat dipergunakan sebagaimana mestinya.</p>
@@ -590,26 +783,41 @@ window.editWarga = function (id) {
 };
 
 window.deleteWarga = function (id) {
-  deleteWithUndo(state.warga, id, 'Data warga', () => {
-    saveState(state);
-    renderAll();
+  deleteWithUndoSupabase({
+    table: 'warga',
+    id,
+    label: 'Data warga',
+    list: state.warga,
+    toDbRestore: mapWargaToDb,
   });
 };
 
-window.updateStatusLaporan = function (id, status) {
-  const item = state.laporan.find((l) => l.id === id);
-  if (item) {
-    item.status = status;
-    saveState(state);
-    renderAll();
+window.updateStatusLaporan = async function (id, status) {
+  try {
+    const { error } = await sb.from('laporan').update({ status }).eq('id', id);
+    if (error) throw error;
+    await refreshAdminData();
     showToast(`Status laporan diubah menjadi "${status}".`);
+  } catch (err) {
+    alert('Gagal memperbarui status laporan: ' + (err.message || 'Terjadi kesalahan.'));
   }
 };
 
 window.deleteLaporan = function (id) {
-  deleteWithUndo(state.laporan, id, 'Laporan', () => {
-    saveState(state);
-    renderAll();
+  deleteWithUndoSupabase({
+    table: 'laporan',
+    id,
+    label: 'Laporan',
+    list: state.laporan,
+    toDbRestore: (l) => ({
+      tanggal: l.tanggal,
+      pelapor: l.pelapor,
+      kategori: l.kategori,
+      judul: l.judul,
+      isi: l.isi,
+      foto_url: l.foto || '',
+      status: l.status,
+    }),
   });
 };
 
@@ -627,10 +835,18 @@ window.editInventaris = function (id) {
 };
 
 window.deleteInventaris = function (id) {
-  if (!state.inventaris) return;
-  deleteWithUndo(state.inventaris, id, 'Barang inventaris', () => {
-    saveState(state);
-    renderAll();
+  deleteWithUndoSupabase({
+    table: 'inventaris',
+    id,
+    label: 'Barang inventaris',
+    list: state.inventaris,
+    toDbRestore: (item) => ({
+      nama: item.nama,
+      jumlah: item.jumlah,
+      kondisi: item.kondisi,
+      lokasi: item.lokasi,
+      keterangan: item.keterangan || '',
+    }),
   });
 };
 
@@ -647,25 +863,64 @@ window.editKematian = function (id) {
 };
 
 window.deleteKematian = function (id) {
-  if (!state.kematian) return;
-  deleteWithUndo(state.kematian, id, 'Data rukun kematian', () => {
-    saveState(state);
-    renderAll();
+  deleteWithUndoSupabase({
+    table: 'kematian',
+    id,
+    label: 'Data rukun kematian',
+    list: state.kematian,
+    toDbRestore: (item) => ({
+      nama: item.nama,
+      alamat: item.alamat,
+      tanggal: item.tanggal,
+      pemakaman: item.pemakaman,
+    }),
   });
 };
 
 window.deleteAdmin = function (id) {
-  const admins = getAdmins();
-  deleteWithUndo(admins, id, 'Akun admin', () => {
-    saveAdmins(admins);
-    renderAdmins();
+  deleteWithUndoSupabase({
+    table: 'admin_profiles',
+    id,
+    label: 'Akun admin',
+    list: state.admins,
+    toDbRestore: (a) => ({
+      nama: a.nama,
+      username: a.username,
+      jabatan: a.jabatan,
+      is_primary: Boolean(a.isPrimary),
+    }),
   });
 };
 
 /* --- INIT --- */
-document.addEventListener('DOMContentLoaded', () => {
-  if (session) {
-    document.getElementById('adminSessionBadge').textContent = `${session.nama} (${session.jabatan})`;
+document.addEventListener('DOMContentLoaded', async () => {
+  if (typeof sb === 'undefined') {
+    alert('Koneksi Supabase belum tersedia.');
+    window.location.href = 'login.html';
+    return;
+  }
+
+  try {
+    const { data: sessionData, error } = await sb.auth.getSession();
+    if (error || !sessionData?.session?.user) {
+      clearSession();
+      window.location.href = 'login.html';
+      return;
+    }
+
+    const user = sessionData.session.user;
+    currentSession = {
+      id: user.id,
+      username: user.email,
+      nama: user.user_metadata?.nama || user.email,
+      jabatan: user.user_metadata?.jabatan || 'Admin RT',
+    };
+    setSession(currentSession);
+    document.getElementById('adminSessionBadge').textContent = `${currentSession.nama} (${currentSession.jabatan})`;
+  } catch (err) {
+    clearSession();
+    window.location.href = 'login.html';
+    return;
   }
 
   document.querySelectorAll('.nav-item').forEach((btn) => {
@@ -689,12 +944,12 @@ document.addEventListener('DOMContentLoaded', () => {
     btn.addEventListener('click', () => closeModal(btn.dataset.close));
   });
 
-  document.getElementById('btnConfirmDelete').addEventListener('click', () => {
+  document.getElementById('btnConfirmDelete').addEventListener('click', async () => {
     closeModal('modalConfirmDelete');
     if (typeof pendingDeleteAction === 'function') {
       const action = pendingDeleteAction;
       pendingDeleteAction = null;
-      action();
+      await action();
     }
   });
 
@@ -726,21 +981,27 @@ document.addEventListener('DOMContentLoaded', () => {
     openModal('modalIuranNominal');
   });
 
-  document.getElementById('formIuranNominal').addEventListener('submit', (e) => {
+  document.getElementById('formIuranNominal').addEventListener('submit', async (e) => {
     e.preventDefault();
     const val = Number(document.getElementById('inputIuranNominal').value);
-    if (val >= 1000) {
-      state.iuranNominal = val;
-      saveState(state);
+    if (val < 1000) return;
+
+    try {
+      const { error } = await sb
+        .from('pengaturan')
+        .upsert({ key: 'iuran_nominal', value: String(val) }, { onConflict: 'key' });
+      if (error) throw error;
       closeModal('modalIuranNominal');
-      renderAll();
+      await refreshAdminData();
       showToast(`Nominal iuran wajib diubah menjadi ${formatRupiah(val)} / bulan.`);
+    } catch (err) {
+      alert('Gagal mengubah nominal iuran: ' + (err.message || 'Terjadi kesalahan.'));
     }
   });
 
   document.getElementById('btnTambahKas').addEventListener('click', () => {
     document.getElementById('formKas').reset();
-    document.getElementById('kasTanggal').value = new Date().toISOString().slice(0, 10);
+    document.getElementById('kasTanggal').value = getTodayLocalISO();
     openModal('modalKas');
   });
 
@@ -748,6 +1009,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('formPengumuman').reset();
     document.getElementById('pengumumanId').value = '';
     pendingPengumumanLampiran = null;
+    pendingPengumumanFile = null;
     document.getElementById('pengumumanLampiranInfo').textContent = '';
     document.getElementById('btnHapusPengumumanLampiran').style.display = 'none';
     document.getElementById('modalPengumumanTitle').textContent = 'Buat Pengumuman Warga';
@@ -757,6 +1019,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('btnHapusPengumumanLampiran').addEventListener('click', () => {
     pendingPengumumanLampiran = null;
+    pendingPengumumanFile = null;
     document.getElementById('pengumumanLampiran').value = '';
     document.getElementById('pengumumanLampiranInfo').textContent = 'Surat dihapus (klik Publikasikan/Simpan untuk menyimpan perubahan).';
     document.getElementById('btnHapusPengumumanLampiran').style.display = 'none';
@@ -767,6 +1030,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!file) return;
     try {
       const result = await compressMediaFile(file);
+      pendingPengumumanFile = result.file;
       pendingPengumumanLampiran = { data: result.dataUrl, nama: result.file.name };
       const sizeInfo = result.compressedSize < result.originalSize
         ? `(${formatFileSize(result.originalSize)} → ${formatFileSize(result.compressedSize)})`
@@ -783,6 +1047,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('formEvent').reset();
     document.getElementById('eventId').value = '';
     pendingEventLampiran = null;
+    pendingEventFile = null;
     document.getElementById('eventLampiranInfo').textContent = '';
     document.getElementById('btnHapusEventLampiran').style.display = 'none';
     document.getElementById('modalEventTitle').textContent = 'Tambah Acara Terdekat';
@@ -792,6 +1057,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('btnHapusEventLampiran').addEventListener('click', () => {
     pendingEventLampiran = null;
+    pendingEventFile = null;
     document.getElementById('eventLampiran').value = '';
     document.getElementById('eventLampiranInfo').textContent = 'Surat dihapus (klik Simpan Acara untuk menyimpan perubahan).';
     document.getElementById('btnHapusEventLampiran').style.display = 'none';
@@ -802,6 +1068,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!file) return;
     try {
       const result = await compressMediaFile(file);
+      pendingEventFile = result.file;
       pendingEventLampiran = { data: result.dataUrl, nama: result.file.name };
       const sizeInfo = result.compressedSize < result.originalSize
         ? `(${formatFileSize(result.originalSize)} → ${formatFileSize(result.compressedSize)})`
@@ -812,6 +1079,11 @@ document.addEventListener('DOMContentLoaded', () => {
       alert(err.message || 'Gagal memproses file.');
       e.target.value = '';
     }
+  });
+
+  document.getElementById('btnSuratTerhapus').addEventListener('click', () => {
+    renderSuratTerhapus();
+    openModal('modalSuratTerhapus');
   });
 
   document.getElementById('btnTambahSurat').addEventListener('click', () => {
@@ -835,8 +1107,9 @@ document.addEventListener('DOMContentLoaded', () => {
       item.lokasi,
       item.keterangan || '-',
     ]);
-    downloadExcel('data-inventaris-rt01-rw06-tunggorono.xlsx', 'Data Inventaris', headers, rows);
-    showToast('File Excel (.xlsx) data inventaris berhasil diunduh.');
+    if (downloadExcel('data-inventaris-rt01-rw06-tunggorono.xlsx', 'Data Inventaris', headers, rows)) {
+      showToast('File Excel (.xlsx) data inventaris berhasil diunduh.');
+    }
   });
 
   document.getElementById('btnTambahInventaris').addEventListener('click', () => {
@@ -846,29 +1119,32 @@ document.addEventListener('DOMContentLoaded', () => {
     openModal('modalInventaris');
   });
 
-  document.getElementById('formInventaris').addEventListener('submit', (e) => {
+  document.getElementById('formInventaris').addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (!state.inventaris) state.inventaris = [];
     const idVal = document.getElementById('inventarisId').value;
     const payload = {
-      id: idVal ? Number(idVal) : Date.now(),
       nama: document.getElementById('inventarisNama').value.trim(),
       jumlah: Number(document.getElementById('inventarisJumlah').value),
       kondisi: document.getElementById('inventarisKondisi').value,
       lokasi: document.getElementById('inventarisLokasi').value.trim(),
       keterangan: document.getElementById('inventarisKeterangan').value.trim(),
     };
-    if (idVal) {
-      const idx = state.inventaris.findIndex((x) => x.id === Number(idVal));
-      if (idx !== -1) state.inventaris[idx] = payload;
-      showToast('Data inventaris berhasil diperbarui.');
-    } else {
-      state.inventaris.unshift(payload);
-      showToast('Barang inventaris baru berhasil ditambahkan.');
+
+    try {
+      if (idVal) {
+        const { error } = await sb.from('inventaris').update(payload).eq('id', Number(idVal));
+        if (error) throw error;
+        showToast('Data inventaris berhasil diperbarui.');
+      } else {
+        const { error } = await sb.from('inventaris').insert(payload);
+        if (error) throw error;
+        showToast('Barang inventaris baru berhasil ditambahkan.');
+      }
+      closeModal('modalInventaris');
+      await refreshAdminData();
+    } catch (err) {
+      alert('Gagal menyimpan data inventaris: ' + (err.message || 'Terjadi kesalahan.'));
     }
-    saveState(state);
-    closeModal('modalInventaris');
-    renderAll();
   });
 
   document.getElementById('btnTambahKematian').addEventListener('click', () => {
@@ -879,28 +1155,31 @@ document.addEventListener('DOMContentLoaded', () => {
     openModal('modalKematian');
   });
 
-  document.getElementById('formKematian').addEventListener('submit', (e) => {
+  document.getElementById('formKematian').addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (!state.kematian) state.kematian = [];
     const idVal = document.getElementById('kematianId').value;
     const payload = {
-      id: idVal ? Number(idVal) : Date.now(),
       nama: document.getElementById('kematianNama').value.trim(),
       alamat: document.getElementById('kematianAlamat').value.trim(),
       tanggal: document.getElementById('kematianTanggal').value,
       pemakaman: document.getElementById('kematianPemakaman').value.trim(),
     };
-    if (idVal) {
-      const idx = state.kematian.findIndex((x) => x.id === Number(idVal));
-      if (idx !== -1) state.kematian[idx] = payload;
-      showToast('Data rukun kematian berhasil diperbarui.');
-    } else {
-      state.kematian.unshift(payload);
-      showToast('Data rukun kematian baru berhasil ditambahkan.');
+
+    try {
+      if (idVal) {
+        const { error } = await sb.from('kematian').update(payload).eq('id', Number(idVal));
+        if (error) throw error;
+        showToast('Data rukun kematian berhasil diperbarui.');
+      } else {
+        const { error } = await sb.from('kematian').insert(payload);
+        if (error) throw error;
+        showToast('Data rukun kematian baru berhasil ditambahkan.');
+      }
+      closeModal('modalKematian');
+      await refreshAdminData();
+    } catch (err) {
+      alert('Gagal menyimpan data rukun kematian: ' + (err.message || 'Terjadi kesalahan.'));
     }
-    saveState(state);
-    closeModal('modalKematian');
-    renderAll();
   });
 
   document.getElementById('btnTambahAdmin').addEventListener('click', () => {
@@ -909,116 +1188,172 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // Form Submits
-  document.getElementById('formKas').addEventListener('submit', (e) => {
+  document.getElementById('formKas').addEventListener('submit', async (e) => {
     e.preventDefault();
-    state.kas.unshift({
-      id: Date.now(),
+    const payload = {
       tanggal: document.getElementById('kasTanggal').value,
       jenis: document.getElementById('kasJenis').value,
       kategori: document.getElementById('kasKategori').value,
       nominal: Number(document.getElementById('kasNominal').value),
       keterangan: document.getElementById('kasKeterangan').value.trim(),
-    });
-    saveState(state);
-    closeModal('modalKas');
-    renderAll();
-    showToast('Transaksi kas berhasil dicatat.');
-  });
-
-  document.getElementById('formPengumuman').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const idVal = document.getElementById('pengumumanId').value;
-    const payload = {
-      id: idVal ? Number(idVal) : Date.now(),
-      judul: document.getElementById('pengumumanJudul').value.trim(),
-      kategori: document.getElementById('pengumumanKategori').value,
-      tanggal: document.getElementById('pengumumanTanggal').value,
-      isi: document.getElementById('pengumumanIsi').value.trim(),
-      lampiran: pendingPengumumanLampiran ? pendingPengumumanLampiran.data : '',
-      lampiranNama: pendingPengumumanLampiran ? pendingPengumumanLampiran.nama : '',
     };
-    if (idVal) {
-      const idx = state.pengumuman.findIndex((p) => p.id === Number(idVal));
-      if (idx !== -1) state.pengumuman[idx] = payload;
-      showToast('Pengumuman berhasil diperbarui.');
-    } else {
-      state.pengumuman.unshift(payload);
-      showToast('Pengumuman berhasil dipublikasikan.');
+
+    try {
+      const { error } = await sb.from('kas').insert(payload);
+      if (error) throw error;
+      closeModal('modalKas');
+      await refreshAdminData();
+      showToast('Transaksi kas berhasil dicatat.');
+    } catch (err) {
+      alert('Gagal mencatat transaksi kas: ' + (err.message || 'Terjadi kesalahan.'));
     }
-    saveState(state);
-    closeModal('modalPengumuman');
-    renderAll();
   });
 
-  document.getElementById('formEvent').addEventListener('submit', (e) => {
+  document.getElementById('formPengumuman').addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (!state.events) state.events = [];
-    const idVal = document.getElementById('eventId').value;
-    const payload = {
-      id: idVal ? Number(idVal) : Date.now(),
-      nama: document.getElementById('eventNama').value.trim(),
-      tanggal: document.getElementById('eventTanggal').value,
-      waktu: document.getElementById('eventWaktu').value.trim(),
-      lokasi: document.getElementById('eventLokasi').value.trim(),
-      keterangan: document.getElementById('eventKeterangan').value.trim(),
-      lampiran: pendingEventLampiran ? pendingEventLampiran.data : '',
-      lampiranNama: pendingEventLampiran ? pendingEventLampiran.nama : '',
-    };
-    if (idVal) {
-      const idx = state.events.findIndex((ev) => ev.id === Number(idVal));
-      if (idx !== -1) state.events[idx] = payload;
-      showToast('Acara terdekat berhasil diperbarui.');
-    } else {
-      state.events.push(payload);
-      showToast('Acara terdekat berhasil ditambahkan.');
+    const submitBtn = e.target.querySelector('button[type="submit"]');
+    const origText = submitBtn.textContent;
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Menyimpan...';
+
+    try {
+      const idVal = document.getElementById('pengumumanId').value;
+      let lampiranUrl = pendingPengumumanLampiran ? pendingPengumumanLampiran.data : '';
+      let lampiranNama = pendingPengumumanLampiran ? pendingPengumumanLampiran.nama : '';
+
+      if (pendingPengumumanFile) {
+        const uploaded = await uploadMedia('pengumuman', pendingPengumumanFile);
+        lampiranUrl = uploaded.url;
+        lampiranNama = uploaded.nama;
+      }
+
+      const dbPayload = mapPengumumanToDb({
+        judul: document.getElementById('pengumumanJudul').value.trim(),
+        kategori: document.getElementById('pengumumanKategori').value,
+        tanggal: document.getElementById('pengumumanTanggal').value,
+        isi: document.getElementById('pengumumanIsi').value.trim(),
+        lampiran: lampiranUrl,
+        lampiranNama,
+      });
+
+      if (idVal) {
+        const { error } = await sb.from('pengumuman').update(dbPayload).eq('id', Number(idVal));
+        if (error) throw error;
+        showToast('Pengumuman berhasil diperbarui.');
+      } else {
+        const { error } = await sb.from('pengumuman').insert(dbPayload);
+        if (error) throw error;
+        showToast('Pengumuman berhasil dipublikasikan.');
+      }
+
+      pendingPengumumanFile = null;
+      closeModal('modalPengumuman');
+      await refreshAdminData();
+    } catch (err) {
+      alert('Gagal menyimpan pengumuman: ' + (err.message || 'Terjadi kesalahan.'));
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = origText;
     }
-    saveState(state);
-    closeModal('modalEvent');
-    renderAll();
   });
 
-  document.getElementById('formRonda').addEventListener('submit', (e) => {
+  document.getElementById('formEvent').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const submitBtn = e.target.querySelector('button[type="submit"]');
+    const origText = submitBtn.textContent;
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Menyimpan...';
+
+    try {
+      const idVal = document.getElementById('eventId').value;
+      let lampiranUrl = pendingEventLampiran ? pendingEventLampiran.data : '';
+      let lampiranNama = pendingEventLampiran ? pendingEventLampiran.nama : '';
+
+      if (pendingEventFile) {
+        const uploaded = await uploadMedia('events', pendingEventFile);
+        lampiranUrl = uploaded.url;
+        lampiranNama = uploaded.nama;
+      }
+
+      const dbPayload = mapEventToDb({
+        nama: document.getElementById('eventNama').value.trim(),
+        tanggal: document.getElementById('eventTanggal').value,
+        waktu: document.getElementById('eventWaktu').value.trim(),
+        lokasi: document.getElementById('eventLokasi').value.trim(),
+        keterangan: document.getElementById('eventKeterangan').value.trim(),
+        lampiran: lampiranUrl,
+        lampiranNama,
+      });
+
+      if (idVal) {
+        const { error } = await sb.from('events').update(dbPayload).eq('id', Number(idVal));
+        if (error) throw error;
+        showToast('Acara terdekat berhasil diperbarui.');
+      } else {
+        const { error } = await sb.from('events').insert(dbPayload);
+        if (error) throw error;
+        showToast('Acara terdekat berhasil ditambahkan.');
+      }
+
+      pendingEventFile = null;
+      closeModal('modalEvent');
+      await refreshAdminData();
+    } catch (err) {
+      alert('Gagal menyimpan acara: ' + (err.message || 'Terjadi kesalahan.'));
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = origText;
+    }
+  });
+
+  document.getElementById('formRonda').addEventListener('submit', async (e) => {
     e.preventDefault();
     const hari = document.getElementById('rondaHari').value;
     const petugas = document.getElementById('rondaPetugas').value
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
-    const target = state.ronda.find((r) => r.hari === hari);
-    if (target) {
-      target.petugas = petugas;
-      saveState(state);
+
+    try {
+      const { error } = await sb.from('ronda').update({ petugas }).eq('hari', hari);
+      if (error) throw error;
       closeModal('modalRonda');
-      renderRonda();
+      await refreshAdminData();
       showToast(`Jadwal ronda hari ${hari} diperbarui.`);
+    } catch (err) {
+      alert('Gagal memperbarui jadwal ronda: ' + (err.message || 'Terjadi kesalahan.'));
     }
   });
 
-  document.getElementById('formSurat').addEventListener('submit', (e) => {
+  document.getElementById('formSurat').addEventListener('submit', async (e) => {
     e.preventDefault();
     const nextNum = String(state.surat.length + 14).padStart(3, '0');
-    state.surat.unshift({
-      id: Date.now(),
+    const payload = {
       nomor: `${nextNum}/RT01-RW06/XII/2026`,
-      tanggal: new Date().toISOString().slice(0, 10),
+      tanggal: getTodayLocalISO(),
       pemohon: document.getElementById('suratPemohon').value.trim(),
       nik: document.getElementById('suratNik').value.trim(),
       jenis: document.getElementById('suratJenis').value,
       alamat: document.getElementById('suratAlamat').value.trim(),
       keperluan: document.getElementById('suratKeperluan').value.trim(),
       status: 'Menunggu',
-    });
-    saveState(state);
-    closeModal('modalSurat');
-    renderAll();
-    showToast('Surat baru berhasil dibuat.');
+    };
+
+    try {
+      const { error } = await sb.from('surat').insert(payload);
+      if (error) throw error;
+      closeModal('modalSurat');
+      await refreshAdminData();
+      showToast('Surat baru berhasil dibuat.');
+    } catch (err) {
+      alert('Gagal membuat surat: ' + (err.message || 'Terjadi kesalahan.'));
+    }
   });
 
-  document.getElementById('formWarga').addEventListener('submit', (e) => {
+  document.getElementById('formWarga').addEventListener('submit', async (e) => {
     e.preventDefault();
     const idVal = document.getElementById('wargaId').value;
-    const payload = {
-      id: idVal ? Number(idVal) : Date.now(),
+    const dbPayload = mapWargaToDb({
       nama: document.getElementById('wargaNama').value.trim(),
       nik: document.getElementById('wargaNik').value.trim(),
       kk: document.getElementById('wargaKk').value.trim(),
@@ -1027,48 +1362,55 @@ document.addEventListener('DOMContentLoaded', () => {
       status: document.getElementById('wargaStatus').value,
       hp: document.getElementById('wargaHp').value.trim(),
       alamat: document.getElementById('wargaAlamat').value.trim(),
-    };
-    if (idVal) {
-      const idx = state.warga.findIndex((w) => w.id === Number(idVal));
-      if (idx !== -1) state.warga[idx] = payload;
-      showToast('Data warga diperbarui.');
-    } else {
-      state.warga.unshift(payload);
-      showToast('Warga baru ditambahkan.');
+    });
+
+    try {
+      if (idVal) {
+        const { error } = await sb.from('warga').update(dbPayload).eq('id', Number(idVal));
+        if (error) throw error;
+        showToast('Data warga diperbarui.');
+      } else {
+        const { error } = await sb.from('warga').insert(dbPayload);
+        if (error) throw error;
+        showToast('Warga baru ditambahkan.');
+      }
+      closeModal('modalWarga');
+      await refreshAdminData();
+    } catch (err) {
+      alert('Gagal menyimpan data warga: ' + (err.message || 'Terjadi kesalahan.'));
     }
-    saveState(state);
-    closeModal('modalWarga');
-    renderAll();
   });
 
-  document.getElementById('formAdmin').addEventListener('submit', (e) => {
+  document.getElementById('formAdmin').addEventListener('submit', async (e) => {
     e.preventDefault();
     const username = document.getElementById('adminUsername').value.trim();
-    const admins = getAdmins();
-    if (admins.some((a) => a.username.toLowerCase() === username.toLowerCase())) {
+    if ((state.admins || []).some((a) => a.username.toLowerCase() === username.toLowerCase())) {
       alert('Username sudah digunakan. Pilih username lain.');
       return;
     }
-    admins.push({
-      id: Date.now(),
-      nama: document.getElementById('adminNama').value.trim(),
-      username,
-      jabatan: document.getElementById('adminJabatan').value.trim(),
-      password: document.getElementById('adminPassword').value,
-      isPrimary: false,
-      createdAt: new Date().toISOString().slice(0, 10),
-    });
-    saveAdmins(admins);
-    closeModal('modalAdmin');
-    renderAdmins();
-    showToast(`Admin baru "${username}" berhasil didaftarkan.`);
+
+    try {
+      const { error } = await sb.from('admin_profiles').insert({
+        nama: document.getElementById('adminNama').value.trim(),
+        username,
+        jabatan: document.getElementById('adminJabatan').value.trim(),
+        is_primary: false,
+      });
+      if (error) throw error;
+      closeModal('modalAdmin');
+      await refreshAdminData();
+      showToast(`Profil admin "${username}" ditambahkan (buat akun loginnya di Supabase Auth).`);
+    } catch (err) {
+      alert('Gagal mendaftarkan admin: ' + (err.message || 'Terjadi kesalahan.'));
+    }
   });
 
   document.getElementById('btnExportWarga').addEventListener('click', () => {
     const headers = ['Nama Lengkap', 'NIK', 'No. KK', 'Hubungan Keluarga', 'Jenis Kelamin', 'Status Tinggal', 'No. HP', 'Alamat'];
     const rows = state.warga.map((w) => [w.nama, w.nik, w.kk, w.hubungan, w.gender, w.status, w.hp || '-', w.alamat]);
-    downloadExcel('data-warga-rt01-rw06-tunggorono.xlsx', 'Data Warga', headers, rows);
-    showToast('File Excel (.xlsx) data warga berhasil diunduh.');
+    if (downloadExcel('data-warga-rt01-rw06-tunggorono.xlsx', 'Data Warga', headers, rows)) {
+      showToast('File Excel (.xlsx) data warga berhasil diunduh.');
+    }
   });
 
   document.getElementById('btnExportKas').addEventListener('click', () => {
@@ -1076,8 +1418,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const rows = [...state.kas]
       .sort((a, b) => b.tanggal.localeCompare(a.tanggal) || Number(b.id) - Number(a.id))
       .map((k) => [k.tanggal, k.keterangan, k.kategori, k.jenis === 'Masuk' ? 'Pemasukan' : 'Pengeluaran', k.nominal]);
-    downloadExcel('laporan-kas-rt01-rw06-tunggorono.xlsx', 'Buku Kas RT', headers, rows);
-    showToast('File Excel (.xlsx) laporan kas berhasil diunduh.');
+    if (downloadExcel('laporan-kas-rt01-rw06-tunggorono.xlsx', 'Buku Kas RT', headers, rows)) {
+      showToast('File Excel (.xlsx) laporan kas berhasil diunduh.');
+    }
   });
 
   document.getElementById('btnLogout').addEventListener('click', () => {
@@ -1097,5 +1440,5 @@ document.addEventListener('DOMContentLoaded', () => {
     window.location.href = 'login.html';
   });
 
-  renderAll();
+  await refreshAdminData();
 });
