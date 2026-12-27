@@ -48,15 +48,19 @@ const PAGE_META = {
 let state = getEmptyState();
 let currentPage = 'dashboard';
 
-function navigateTo(page) {
-  currentPage = page;
+function navigateTo(page, updateHash = true) {
+  const target = PAGE_META[page] ? page : 'dashboard';
+  currentPage = target;
+  if (updateHash && window.location.hash !== `#${target}`) {
+    history.replaceState(null, '', `#${target}`);
+  }
   document.querySelectorAll('.nav-item').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.page === page);
+    btn.classList.toggle('active', btn.dataset.page === target);
   });
   document.querySelectorAll('.page-section').forEach((sec) => {
-    sec.classList.toggle('active', sec.id === `page-${page}`);
+    sec.classList.toggle('active', sec.id === `page-${target}`);
   });
-  const meta = PAGE_META[page] || PAGE_META.dashboard;
+  const meta = PAGE_META[target] || PAGE_META.dashboard;
   document.getElementById('pageTitle').textContent = meta.title;
   document.getElementById('pageSubtitle').textContent = meta.subtitle;
 
@@ -904,7 +908,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  renderAll();
+  const initialPage = window.location.hash.replace('#', '');
+  navigateTo(initialPage || 'dashboard', false);
+  window.addEventListener('hashchange', () => {
+    const page = window.location.hash.replace('#', '') || 'dashboard';
+    navigateTo(page, false);
+  });
   await refreshPublicData();
   setupRealtimeUpdates();
 });
