@@ -527,6 +527,7 @@ function renderLaporan() {
       <div class="feed-item-meta">Pelapor: ${escapeHtml(l.pelapor)} • ${formatTanggal(l.tanggal)}</div>
       <div style="font-size:0.9rem; color:#334155;">${escapeHtml(l.isi)}</div>
       ${l.foto ? `<div style="margin-top:0.5rem;"><img src="${escapeHtml(l.foto)}" alt="Foto laporan" style="max-width:240px; max-height:180px; border-radius:8px; border:1px solid var(--border); object-fit:cover;" /></div>` : ''}
+      ${l.tanggapan ? `<div style="margin-top:0.65rem; padding:0.75rem 0.9rem; background:var(--primary-soft); border-left:3px solid var(--primary); border-radius:6px; font-size:0.88rem;"><div style="font-weight:700; color:var(--primary); margin-bottom:0.2rem;">Tanggapan Pengurus RT</div><div style="color:#0f172a;">${escapeHtml(l.tanggapan)}</div></div>` : ''}
     </div>
   `).join('') || '<div class="empty-state">Belum ada laporan warga.</div>';
 }

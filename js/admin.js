@@ -289,18 +289,20 @@ function renderLaporan() {
           <span class="feed-item-title">${escapeHtml(l.judul)}</span>
           <span class="badge badge-neutral" style="margin-left:0.4rem;">${escapeHtml(l.kategori)}</span>
         </div>
-        <div style="display:flex; gap:0.5rem; align-items:center;">
+        <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
           <select class="select-control" style="padding:0.28rem 0.5rem; font-size:0.8rem;" onchange="updateStatusLaporan(${l.id}, this.value)">
             <option value="Baru" ${l.status === 'Baru' ? 'selected' : ''}>Baru</option>
             <option value="Ditindaklanjuti" ${l.status === 'Ditindaklanjuti' ? 'selected' : ''}>Ditindaklanjuti</option>
             <option value="Selesai" ${l.status === 'Selesai' ? 'selected' : ''}>Selesai</option>
           </select>
+          <button class="btn btn-outline btn-sm" onclick="openTanggapanLaporan(${l.id})">${l.tanggapan ? 'Edit Tanggapan' : 'Balas'}</button>
           <button class="btn btn-danger-outline btn-sm" onclick="deleteLaporan(${l.id})">Hapus</button>
         </div>
       </div>
       <div class="feed-item-meta">Pelapor: ${escapeHtml(l.pelapor)} • ${formatTanggal(l.tanggal)}</div>
       <div style="font-size:0.9rem; color:#334155;">${escapeHtml(l.isi)}</div>
       ${l.foto ? `<div style="margin-top:0.5rem;"><img src="${escapeHtml(l.foto)}" alt="Foto laporan" style="max-width:240px; max-height:180px; border-radius:8px; border:1px solid var(--border); object-fit:cover;" /></div>` : ''}
+      ${l.tanggapan ? `<div style="margin-top:0.65rem; padding:0.75rem 0.9rem; background:var(--primary-soft); border-left:3px solid var(--primary); border-radius:6px; font-size:0.88rem;"><div style="font-weight:700; color:var(--primary); margin-bottom:0.2rem;">Tanggapan Pengurus RT</div><div style="color:#0f172a;">${escapeHtml(l.tanggapan)}</div></div>` : ''}
     </div>
   `).join('') || '<div class="empty-state">Belum ada laporan warga.</div>';
 }
@@ -809,6 +811,14 @@ window.updateStatusLaporan = async function (id, status) {
   }
 };
 
+window.openTanggapanLaporan = function (id) {
+  const item = (state.laporan || []).find((l) => l.id === id);
+  if (!item) return;
+  document.getElementById('tanggapanLaporanId').value = item.id;
+  document.getElementById('tanggapanIsi').value = item.tanggapan || '';
+  openModal('modalTanggapanLaporan');
+};
+
 window.deleteLaporan = function (id) {
   deleteWithUndoSupabase({
     table: 'laporan',
@@ -823,6 +833,8 @@ window.deleteLaporan = function (id) {
       isi: l.isi,
       foto_url: l.foto || '',
       status: l.status,
+      tanggapan: l.tanggapan || '',
+      tanggapan_at: l.tanggapanAt || null,
     }),
   });
 };
@@ -1185,6 +1197,24 @@ document.addEventListener('DOMContentLoaded', async () => {
       await refreshAdminData();
     } catch (err) {
       alert('Gagal menyimpan data rukun kematian: ' + (err.message || 'Terjadi kesalahan.'));
+    }
+  });
+
+  document.getElementById('formTanggapanLaporan').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = Number(document.getElementById('tanggapanLaporanId').value);
+    const tanggapan = document.getElementById('tanggapanIsi').value.trim();
+    try {
+      const { error } = await sb
+        .from('laporan')
+        .update({ tanggapan, tanggapan_at: new Date().toISOString() })
+        .eq('id', id);
+      if (error) throw error;
+      closeModal('modalTanggapanLaporan');
+      await refreshAdminData();
+      showToast('Tanggapan aduan berhasil disimpan.');
+    } catch (err) {
+      alert('Gagal menyimpan tanggapan: ' + (err.message || 'Terjadi kesalahan.'));
     }
   });
 

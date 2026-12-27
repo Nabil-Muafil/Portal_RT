@@ -937,6 +937,29 @@
     </div>
   </div>
 
+  <!-- MODAL TANGGAPAN LAPORAN -->
+  <div class="modal-backdrop" id="modalTanggapanLaporan">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Beri Tanggapan Aduan Warga</h3>
+        <button class="modal-close" data-close="modalTanggapanLaporan">&times;</button>
+      </div>
+      <form id="formTanggapanLaporan">
+        <div class="modal-body">
+          <input type="hidden" id="tanggapanLaporanId" />
+          <div class="form-group">
+            <label for="tanggapanIsi">Tanggapan / Balasan Pengurus RT *</label>
+            <textarea id="tanggapanIsi" class="textarea-control" rows="4" placeholder="Tulis tanggapan atau tindak lanjut untuk warga..." required></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close="modalTanggapanLaporan">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Tanggapan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- MODAL PRATINJAU LAMPIRAN SURAT -->
   <div class="modal-backdrop" id="modalLampiran">
     <div class="modal modal-lg">

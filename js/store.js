@@ -132,6 +132,8 @@ function mapLaporanFromDb(r) {
     isi: r.isi || '',
     foto: r.foto_url || '',
     status: r.status || 'Baru',
+    tanggapan: r.tanggapan || '',
+    tanggapanAt: r.tanggapan_at || '',
   };
 }
 
@@ -365,11 +367,23 @@ function syncMySuratHistoryFromRows(remoteRows) {
   }
 }
 
+const ARCHIVE_TTL_MS = 24 * 60 * 60 * 1000; // 24 jam
+
 function getDeletedSurat() {
   try {
     const raw = localStorage.getItem(DELETED_SURAT_KEY);
     const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) return [];
+    const now = Date.now();
+    const valid = parsed.filter((item) => {
+      if (!item.deletedAt) return true;
+      const deletedTime = new Date(item.deletedAt).getTime();
+      return Number.isNaN(deletedTime) || now - deletedTime < ARCHIVE_TTL_MS;
+    });
+    if (valid.length !== parsed.length) {
+      localStorage.setItem(DELETED_SURAT_KEY, JSON.stringify(valid));
+    }
+    return valid;
   } catch (e) {
     return [];
   }
