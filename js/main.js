@@ -959,7 +959,22 @@ function setupRealtimeUpdates() {
   });
 
   publicRealtimeChannel = channel.subscribe();
+
+  // Sinkronisasi ringan untuk status surat (RLS) & browser HP yang memutus WebSocket
+  const syncTimer = setInterval(() => {
+    if (!document.hidden) refreshSoon();
+  }, 6000);
+
+  const onTabActive = () => {
+    if (!document.hidden) refreshSoon();
+  };
+  document.addEventListener('visibilitychange', onTabActive);
+  window.addEventListener('focus', onTabActive);
+
   window.addEventListener('beforeunload', () => {
+    clearInterval(syncTimer);
+    document.removeEventListener('visibilitychange', onTabActive);
+    window.removeEventListener('focus', onTabActive);
     if (publicRealtimeChannel) sb.removeChannel(publicRealtimeChannel);
   });
 }
