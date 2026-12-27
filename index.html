@@ -3,273 +3,513 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Portal Digital RT 01 / RW 06</title>
+  <title>Portal Warga RT 01 RW 06 - Kelurahan Tunggorono</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-  <header class="topbar">
-    <div class="container topbar-inner">
-      <div class="brand">
-        <div class="brand-badge">RT</div>
-        <div>
-          <h1 class="brand-title" id="headerRtName">RT 04 / RW 02</h1>
-          <p class="brand-sub" id="headerLocation">Kelurahan Sukamaju</p>
+  <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+  <div class="app-shell">
+    <!-- Sidebar / Hamburger Menu -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="brand-logo">RT</div>
+        <div class="brand-text">
+          <h1>RT 01 / RW 06</h1>
+          <span>Kelurahan Tunggorono</span>
         </div>
       </div>
-      <nav class="desktop-nav">
-        <button class="nav-link active" data-view="beranda">Beranda</button>
-        <button class="nav-link" data-view="keuangan">Keuangan</button>
-        <button class="nav-link" data-view="layanan">Layanan</button>
-        <button class="nav-link" data-view="profil">Profil & Kontak</button>
+
+      <nav class="sidebar-nav">
+        <div class="nav-section-label">Menu Warga</div>
+        <button class="nav-item active" data-page="dashboard">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+          <span>Beranda</span>
+        </button>
+        <button class="nav-item" data-page="warga">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>Direktori Warga</span>
+          <span class="nav-badge" id="badgeWarga">0</span>
+        </button>
+        <button class="nav-item" data-page="keuangan">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+          <span>Transparansi Kas & Iuran</span>
+        </button>
+        <button class="nav-item" data-page="surat">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          <span>Ajukan Surat</span>
+          <span class="nav-badge" id="badgeSurat">0</span>
+        </button>
+
+        <div class="nav-section-label">Lingkungan & Sosial</div>
+        <button class="nav-item" data-page="pengumuman">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span>Pengumuman</span>
+        </button>
+        <button class="nav-item" data-page="event">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          <span>Event Terdekat</span>
+        </button>
+        <button class="nav-item" data-page="ronda">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span>Jadwal Ronda</span>
+        </button>
+        <button class="nav-item" data-page="laporan">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span>Aspirasi & Aduan</span>
+          <span class="nav-badge" id="badgeLaporan">0</span>
+        </button>
+        <button class="nav-item" data-page="pengurus">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span>Pengurus & Kontak</span>
+        </button>
       </nav>
-      <div class="topbar-actions">
-        <span class="mode-pill" id="modeBadge">Mode Demo</span>
-        <button class="btn btn-outline btn-sm" id="openAdminBtn" type="button">Admin</button>
-      </div>
-    </div>
-  </header>
 
-  <main class="container main-content">
-    <section id="view-beranda" class="view active">
-      <div class="hero-card">
-        <div>
-          <span class="eyebrow">Portal Warga</span>
-          <h2>Info lingkungan, kas transparan, dan layanan surat dalam satu tempat.</h2>
-          <p class="hero-desc">Cek agenda, laporan kas bulanan, atau ajukan surat pengantar langsung ke WhatsApp pengurus.</p>
-          <div class="hero-buttons">
-            <button class="btn btn-primary" data-goto="layanan" data-service="surat">Ajukan Surat</button>
-            <button class="btn btn-ghost-light" data-goto="keuangan">Lihat Kas RT</button>
+      <!-- Paling Bawah di Hamburger Menu / Sidebar: Panel Admin -->
+      <div class="sidebar-footer">
+        <a href="login.html" id="linkPanelAdmin" class="btn-admin-panel">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <span>Panel Admin</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="main-wrapper">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="menu-toggle" id="menuToggle" aria-label="Buka Menu">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <div class="page-title-group">
+            <h2 id="pageTitle">Beranda</h2>
+            <p id="pageSubtitle">Portal Informasi Warga RT 01 RW 06 Kelurahan Tunggorono</p>
           </div>
         </div>
-        <div class="hero-summary">
-          <div>
-            <span class="hero-stat-label">Saldo Kas Saat Ini</span>
-            <strong class="hero-stat-value" id="heroBalance">Rp 0</strong>
-          </div>
-          <div class="hero-stat-divider"></div>
-          <div>
-            <span class="hero-stat-label">Agenda Terdekat</span>
-            <strong class="hero-stat-sub" id="heroNextEvent">-</strong>
-          </div>
+        <div class="topbar-right">
+          <span class="wilayah-pill">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            RT 01 RW 06 • Kel. Tunggorono
+          </span>
         </div>
-      </div>
+      </header>
 
-      <div class="quick-grid">
-        <button class="quick-card" data-goto="layanan" data-service="surat">
-          <span class="quick-label">📄 Surat Pengantar</span>
-          <span class="quick-hint">Kirim ke WA RT</span>
-        </button>
-        <button class="quick-card" data-goto="layanan" data-service="lapor">
-          <span class="quick-label">💬 Lapor Warga</span>
-          <span class="quick-hint">Aspirasi & keluhan</span>
-        </button>
-        <button class="quick-card" data-goto="keuangan">
-          <span class="quick-label">💰 Laporan Kas</span>
-          <span class="quick-hint">Transparan bulanan</span>
-        </button>
-        <button class="quick-card" data-goto="profil">
-          <span class="quick-label">📞 Kontak Darurat</span>
-          <span class="quick-hint">Pengurus & keamanan</span>
-        </button>
-      </div>
+      <main class="content-area">
+        <!-- 1. DASHBOARD -->
+        <section class="page-section active" id="page-dashboard">
+          <div class="stats-grid" id="dashboardStats"></div>
 
-      <div class="section-header">
-        <div>
-          <h3>Papan Pengumuman</h3>
-          <p class="muted">Informasi terbaru untuk warga</p>
-        </div>
-        <div class="chip-row" id="announcementFilters">
-          <button class="chip active" data-category="Semua" type="button">Semua</button>
-          <button class="chip" data-category="Kegiatan" type="button">Kegiatan</button>
-          <button class="chip" data-category="Iuran" type="button">Iuran</button>
-          <button class="chip" data-category="Darurat" type="button">Darurat</button>
-        </div>
-      </div>
-      <div class="card-stack" id="announcementList"></div>
-    </section>
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Pengumuman Terbaru</div>
+                  <div class="card-subtitle">Informasi resmi untuk warga RT 01 RW 06</div>
+                </div>
+                <button class="btn btn-outline btn-sm" onclick="navigateTo('pengumuman')">Lihat Semua</button>
+              </div>
+              <div class="card-body">
+                <div class="feed-list" id="dashboardPengumuman"></div>
+              </div>
+            </div>
 
-    <section id="view-keuangan" class="view">
-      <div class="section-header">
-        <div>
-          <h2>Transparansi Kas RT</h2>
-          <p class="muted">Rekap pemasukan dan pengeluaran lingkungan</p>
-        </div>
-        <div class="filter-controls">
-          <select id="cashMonthFilter" class="input input-sm"><option value="ALL">Semua Bulan</option></select>
-          <select id="cashTypeFilter" class="input input-sm">
-            <option value="ALL">Semua Jenis</option>
-            <option value="masuk">Pemasukan</option>
-            <option value="keluar">Pengeluaran</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="kpi-grid">
-        <div class="kpi-card kpi-primary"><span class="kpi-label">Total Saldo Kas</span><strong class="kpi-value" id="kpiTotalBalance">Rp 0</strong></div>
-        <div class="kpi-card"><span class="kpi-label">Total Pemasukan</span><strong class="kpi-value text-emerald" id="kpiIncome">Rp 0</strong></div>
-        <div class="kpi-card"><span class="kpi-label">Total Pengeluaran</span><strong class="kpi-value text-rose" id="kpiExpense">Rp 0</strong></div>
-      </div>
-
-      <div class="card">
-        <div class="card-head-row"><h3>Riwayat Transaksi</h3><span class="muted small" id="cashCountLabel">0 transaksi</span></div>
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead><tr><th>Tanggal</th><th>Keterangan</th><th>Kategori</th><th class="text-right">Nominal</th></tr></thead>
-            <tbody id="cashTableBody"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="info-banner">
-        <div><h4>Informasi Pembayaran Iuran</h4><p class="muted small" id="paymentInfoText"></p></div>
-        <a id="treasurerWaBtn" class="btn btn-primary btn-sm" href="#" target="_blank" rel="noopener">Konfirmasi Bendahara</a>
-      </div>
-    </section>
-
-    <section id="view-layanan" class="view">
-      <div class="section-header">
-        <div><h2>Layanan Warga</h2><p class="muted">Ajukan surat pengantar atau kirim laporan lingkungan</p></div>
-      </div>
-      <div class="segmented-control">
-        <button class="seg-btn active" data-service-tab="surat" type="button">Surat Pengantar</button>
-        <button class="seg-btn" data-service-tab="lapor" type="button">Lapor & Aspirasi</button>
-      </div>
-
-      <div id="service-surat" class="card service-panel active">
-        <h3>Form Pengajuan Surat Pengantar</h3>
-        <form id="letterForm" class="form-grid" novalidate>
-          <div class="form-group"><label for="letterName">Nama Lengkap *</label><input id="letterName" class="input" required placeholder="Budi Santoso" /></div>
-          <div class="form-group"><label for="letterHouse">Blok / No. Rumah *</label><input id="letterHouse" class="input" required placeholder="Blok B-08" /></div>
-          <div class="form-group"><label for="letterPhone">No. WhatsApp *</label><input id="letterPhone" class="input" type="tel" required placeholder="081234567890" /></div>
-          <div class="form-group">
-            <label for="letterType">Keperluan Surat *</label>
-            <select id="letterType" class="input" required>
-              <option value="">-- Pilih --</option>
-              <option value="Pengantar KTP / KK">Pengantar KTP / KK</option>
-              <option value="Surat Keterangan Domisili">Surat Keterangan Domisili</option>
-              <option value="Surat Keterangan Usaha (SKU)">Surat Keterangan Usaha (SKU)</option>
-              <option value="Pengantar SKCK">Pengantar SKCK</option>
-              <option value="Lainnya">Lainnya</option>
-            </select>
-          </div>
-          <div class="form-group form-full"><label for="letterDate">Tanggal Dibutuhkan *</label><input id="letterDate" class="input" type="date" required /></div>
-          <div class="form-group form-full"><label for="letterNotes">Catatan (Opsional)</label><textarea id="letterNotes" class="input" rows="2" placeholder="Jangan cantumkan NIK/No. KK lengkap."></textarea></div>
-          <div class="form-full form-footer">
-            <p class="privacy-note">Demi privasi, jangan tulis NIK atau nomor KK lengkap di form publik.</p>
-            <button type="submit" class="btn btn-primary">Simpan & Kirim ke WA Pengurus</button>
-          </div>
-        </form>
-      </div>
-
-      <div id="service-lapor" class="card service-panel">
-        <h3>Form Lapor & Aspirasi</h3>
-        <form id="reportForm" class="form-grid" novalidate>
-          <div class="form-group"><label for="reportName">Nama Pelapor (Opsional)</label><input id="reportName" class="input" placeholder="Kosongkan jika anonim" /></div>
-          <div class="form-group">
-            <label for="reportCategory">Kategori *</label>
-            <select id="reportCategory" class="input" required>
-              <option value="">-- Pilih --</option>
-              <option value="Fasilitas Umum">Fasilitas Umum</option>
-              <option value="Kebersihan">Kebersihan</option>
-              <option value="Keamanan">Keamanan</option>
-              <option value="Aspirasi">Aspirasi / Usulan</option>
-            </select>
-          </div>
-          <div class="form-group form-full"><label for="reportLocation">Lokasi *</label><input id="reportLocation" class="input" required placeholder="Contoh: Depan gang 2" /></div>
-          <div class="form-group form-full"><label for="reportDesc">Uraian Laporan *</label><textarea id="reportDesc" class="input" rows="3" required placeholder="Jelaskan kondisi secara singkat..."></textarea></div>
-          <div class="form-group form-full">
-            <label for="reportPhoto">Foto (Opsional, otomatis dikompres)</label>
-            <input id="reportPhoto" class="input input-file" type="file" accept="image/*" />
-            <div id="photoPreviewWrap" class="photo-preview-wrap hidden">
-              <img id="photoPreviewImg" alt="Pratinjau" />
-              <div>
-                <span id="photoSizeInfo" class="small muted"></span><br />
-                <button type="button" class="btn btn-outline btn-xs" id="removePhotoBtn">Hapus Foto</button>
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Event Terdekat</div>
+                  <div class="card-subtitle">Agenda kegiatan warga dalam waktu dekat</div>
+                </div>
+                <button class="btn btn-outline btn-sm" onclick="navigateTo('event')">Semua Event</button>
+              </div>
+              <div class="card-body">
+                <div class="feed-list" id="dashboardEvents"></div>
               </div>
             </div>
           </div>
-          <div class="form-full"><button type="submit" class="btn btn-primary">Kirim Laporan</button></div>
-        </form>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Ringkasan Demografi & Iuran</div>
+                  <div class="card-subtitle">Proporsi warga dan status iuran bulan ini</div>
+                </div>
+              </div>
+              <div class="card-body" id="dashboardDemografi"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Jadwal Ronda Hari Ini</div>
+                  <div class="card-subtitle" id="rondaTodayLabel">Petugas Siskamling</div>
+                </div>
+                <button class="btn btn-outline btn-sm" onclick="navigateTo('ronda')">Jadwal Lengkap</button>
+              </div>
+              <div class="card-body" id="dashboardRonda"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. DIREKTORI WARGA (READ-ONLY UNTUK USER BIASA) -->
+        <section class="page-section" id="page-warga">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Direktori Warga RT 01 RW 06</div>
+                <div class="card-subtitle">Pencarian daftar warga (perubahan data hanya melalui Panel Admin)</div>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="toolbar">
+                <div class="filter-group">
+                  <input type="text" class="input-control search-input" id="searchWarga" placeholder="Cari nama atau alamat..." />
+                  <select class="select-control" id="filterStatusWarga">
+                    <option value="">Semua Status Tinggal</option>
+                    <option value="Tetap">Warga Tetap</option>
+                    <option value="Kontrak">Kontrak / Kos</option>
+                  </select>
+                  <select class="select-control" id="filterGenderWarga">
+                    <option value="">Semua Jenis Kelamin</option>
+                    <option value="Laki-laki">Laki-laki</option>
+                    <option value="Perempuan">Perempuan</option>
+                  </select>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Nama Warga</th>
+                      <th>Hubungan Keluarga</th>
+                      <th>L/P</th>
+                      <th>Alamat / Blok</th>
+                      <th>Status Tinggal</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbodyWarga"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. TRANSPARANSI KEUANGAN & IURAN (READ-ONLY) -->
+        <section class="page-section" id="page-keuangan">
+          <div class="stats-grid" id="keuanganStats"></div>
+
+          <div class="tabs">
+            <button class="tab-btn active" data-tab="tab-kas">Laporan Buku Kas RT</button>
+            <button class="tab-btn" data-tab="tab-iuran">Status Iuran Bulanan</button>
+          </div>
+
+          <div id="tab-kas" class="tab-panel">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Riwayat Transaksi Kas RT</div>
+                  <div class="card-subtitle">Transparansi pemasukan dan pengeluaran kas lingkungan</div>
+                </div>
+              </div>
+              <div class="card-body">
+                <div class="toolbar">
+                  <div class="filter-group">
+                    <select class="select-control" id="filterJenisKas">
+                      <option value="">Semua Transaksi</option>
+                      <option value="Masuk">Pemasukan</option>
+                      <option value="Keluar">Pengeluaran</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Tanggal</th>
+                        <th>Keterangan</th>
+                        <th>Kategori</th>
+                        <th>Jenis</th>
+                        <th>Nominal</th>
+                      </tr>
+                    </thead>
+                    <tbody id="tbodyKas"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="tab-iuran" class="tab-panel" style="display:none;">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Status Iuran Warga Per KK (Rp 30.000 / Bulan)</div>
+                  <div class="card-subtitle">Meliputi iuran kebersihan, keamanan, dan kas sosial RT</div>
+                </div>
+                <div style="display:flex; gap:0.5rem; align-items:center;">
+                  <select class="select-control" id="selectBulanIuran"></select>
+                </div>
+              </div>
+              <div class="card-body">
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Kepala Keluarga</th>
+                        <th>Alamat / Rumah</th>
+                        <th>Status Pembayaran</th>
+                      </tr>
+                    </thead>
+                    <tbody id="tbodyIuran"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. AJUKAN SURAT PENGANTAR -->
+        <section class="page-section" id="page-surat">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Layanan Pengajuan Surat Pengantar RT 01 RW 06</div>
+                <div class="card-subtitle">Warga dapat mengajukan surat dan mencetak surat yang telah berstatus Selesai</div>
+              </div>
+              <button class="btn btn-primary" id="btnTambahSurat">+ Ajukan Surat</button>
+            </div>
+            <div class="card-body">
+              <div class="toolbar">
+                <div class="filter-group">
+                  <select class="select-control" id="filterStatusSurat">
+                    <option value="">Semua Status</option>
+                    <option value="Menunggu">Menunggu</option>
+                    <option value="Diproses">Diproses</option>
+                    <option value="Selesai">Selesai</option>
+                  </select>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>No. Surat & Tanggal</th>
+                      <th>Pemohon</th>
+                      <th>Jenis Surat</th>
+                      <th>Keperluan</th>
+                      <th>Status</th>
+                      <th>Cetak</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbodySurat"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. PENGUMUMAN -->
+        <section class="page-section" id="page-pengumuman">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Pengumuman Resmi RT</div>
+                <div class="card-subtitle">Informasi terbaru dari pengurus RT 01 RW 06</div>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="feed-list" id="listPengumuman"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. EVENT TERDEKAT -->
+        <section class="page-section" id="page-event">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Event & Agenda Terdekat</div>
+                <div class="card-subtitle">Jadwal kegiatan warga di lingkungan RT 01 RW 06</div>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="feed-list" id="listEvents"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 7. JADWAL RONDA -->
+        <section class="page-section" id="page-ronda">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Jadwal Ronda Malam / Siskamling</div>
+                <div class="card-subtitle">Pos Kamling RT 01 RW 06 Kelurahan Tunggorono (Pukul 22.00 - 04.00 WIB)</div>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="ronda-grid" id="gridRonda"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. ASPIRASI & LAPORAN WARGA -->
+        <section class="page-section" id="page-laporan">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Aspirasi, Keluhan & Laporan Warga</div>
+                <div class="card-subtitle">Sampaikan masukan terkait fasilitas, kebersihan, atau keamanan lingkungan</div>
+              </div>
+              <button class="btn btn-primary" id="btnTambahLaporan">+ Kirim Laporan</button>
+            </div>
+            <div class="card-body">
+              <div class="feed-list" id="listLaporan"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 7. PENGURUS & KONTAK DARURAT -->
+        <section class="page-section" id="page-pengurus">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Struktur Pengurus RT 01 RW 06 Kelurahan Tunggorono</div>
+                <div class="card-subtitle">Periode Bakti 2024 - 2027</div>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="grid-3" id="gridPengurus"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Kontak Penting & Layanan Darurat</div>
+                <div class="card-subtitle">Nomor penting untuk kondisi darurat di wilayah Kelurahan Tunggorono</div>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="grid-3" id="gridKontakDarurat"></div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- MODAL AJUKAN SURAT -->
+  <div class="modal-backdrop" id="modalSurat">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Ajukan Surat Pengantar</h3>
+        <button class="modal-close" data-close="modalSurat">&times;</button>
       </div>
-    </section>
+      <form id="formSurat">
+        <div class="modal-body">
+          <div class="form-grid">
+            <div class="form-group full">
+              <label for="suratPemohon">Nama Pemohon *</label>
+              <input type="text" id="suratPemohon" class="input-control" required />
+            </div>
+            <div class="form-group">
+              <label for="suratNik">NIK Pemohon *</label>
+              <input type="text" id="suratNik" class="input-control" maxlength="16" required />
+            </div>
+            <div class="form-group">
+              <label for="suratJenis">Jenis Surat *</label>
+              <select id="suratJenis" class="select-control">
+                <option value="Surat Pengantar KTP / KK">Surat Pengantar KTP / KK</option>
+                <option value="Surat Keterangan Domisili">Surat Keterangan Domisili</option>
+                <option value="Surat Keterangan Tidak Mampu">Surat Keterangan Tidak Mampu</option>
+                <option value="Surat Keterangan Usaha">Surat Keterangan Usaha</option>
+                <option value="Surat Pengantar Nikah">Surat Pengantar Nikah</option>
+                <option value="Surat Keterangan Pindah">Surat Keterangan Pindah</option>
+              </select>
+            </div>
+            <div class="form-group full">
+              <label for="suratAlamat">Alamat Pemohon *</label>
+              <input type="text" id="suratAlamat" class="input-control" value="RT 01 RW 06 Kel. Tunggorono" required />
+            </div>
+            <div class="form-group full">
+              <label for="suratKeperluan">Keperluan / Keterangan *</label>
+              <textarea id="suratKeperluan" class="textarea-control" rows="3" placeholder="Contoh: Persyaratan pengurusan administrasi bank / sekolah" required></textarea>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close="modalSurat">Batal</button>
+          <button type="submit" class="btn btn-primary">Ajukan Surat</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
-    <section id="view-profil" class="view">
-      <div class="section-header"><div><h2>Pengurus & Kontak Penting</h2><p class="muted">Daftar pengurus aktif dan nomor darurat</p></div></div>
-      <h3 class="sub-heading">Struktur Pengurus RT</h3>
-      <div class="contact-grid" id="managementContacts"></div>
-      <h3 class="sub-heading mt-lg">Kontak Darurat</h3>
-      <div class="contact-grid" id="emergencyContacts"></div>
-    </section>
-  </main>
-
-  <nav class="bottom-nav">
-    <button class="bottom-link active" data-view="beranda"><span>🏠</span><span>Beranda</span></button>
-    <button class="bottom-link" data-view="keuangan"><span>💰</span><span>Kas RT</span></button>
-    <button class="bottom-link" data-view="layanan"><span>📄</span><span>Layanan</span></button>
-    <button class="bottom-link" data-view="profil"><span>📞</span><span>Kontak</span></button>
-  </nav>
-
-  <div id="adminModal" class="modal-backdrop hidden">
-    <div class="modal-card">
-      <div class="modal-header"><h3>Panel Admin Pengurus</h3><button class="icon-close" id="closeAdminBtn">×</button></div>
-      <div id="adminLoginView">
-        <p class="muted small form-intro">Mode Demo: langsung klik masuk. Jika Supabase diisi, login pakai akun Supabase Auth.</p>
-        <form id="adminLoginForm" class="form-stack">
-          <input id="adminEmail" class="input" type="email" value="ketua@rt04.local" required />
-          <input id="adminPassword" class="input" type="password" value="demo1234" required />
-          <button type="submit" class="btn btn-primary">Masuk Dashboard</button>
-        </form>
+  <!-- MODAL PREVIEW & CETAK SURAT -->
+  <div class="modal-backdrop" id="modalCetakSurat">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3>Pratinjau Surat Pengantar RT 01 RW 06</h3>
+        <button class="modal-close" data-close="modalCetakSurat">&times;</button>
       </div>
-      <div id="adminDashboardView" class="hidden">
-        <div class="admin-toolbar"><span class="small muted" id="adminUserLabel"></span><button class="btn btn-outline btn-xs" id="adminLogoutBtn">Keluar</button></div>
-        <div class="segmented-control compact">
-          <button class="seg-btn active" data-admin-tab="pengumuman" type="button">Pengumuman</button>
-          <button class="seg-btn" data-admin-tab="kas" type="button">Kas RT</button>
-          <button class="seg-btn" data-admin-tab="masuk" type="button">Surat & Lapor</button>
-        </div>
-        <div id="admin-tab-pengumuman" class="admin-panel active">
-          <form id="adminAnnouncementForm" class="form-stack">
-            <input id="annTitle" class="input input-sm" placeholder="Judul pengumuman" required />
-            <div class="form-row-2">
-              <select id="annCategory" class="input input-sm"><option value="Kegiatan">Kegiatan</option><option value="Iuran">Iuran</option><option value="Darurat">Darurat</option></select>
-              <input id="annDate" class="input input-sm" type="date" required />
-            </div>
-            <textarea id="annBody" class="input input-sm" rows="2" placeholder="Isi singkat..." required></textarea>
-            <label class="checkbox-row"><input id="annPinned" type="checkbox" /><span>Pin di paling atas</span></label>
-            <button type="submit" class="btn btn-primary btn-sm">Tambah Pengumuman</button>
-          </form>
-          <div id="adminAnnouncementList" class="admin-list"></div>
-        </div>
-        <div id="admin-tab-kas" class="admin-panel">
-          <form id="adminCashForm" class="form-stack">
-            <div class="form-row-2">
-              <select id="cashType" class="input input-sm"><option value="masuk">Pemasukan</option><option value="keluar">Pengeluaran</option></select>
-              <input id="cashDate" class="input input-sm" type="date" required />
-            </div>
-            <input id="cashDesc" class="input input-sm" placeholder="Keterangan" required />
-            <div class="form-row-2">
-              <input id="cashCategory" class="input input-sm" placeholder="Kategori" required />
-              <input id="cashAmount" class="input input-sm" type="number" min="1" placeholder="Nominal (Rp)" required />
-            </div>
-            <button type="submit" class="btn btn-primary btn-sm">Simpan Transaksi</button>
-          </form>
-          <div id="adminCashList" class="admin-list"></div>
-        </div>
-        <div id="admin-tab-masuk" class="admin-panel">
-          <h4 class="admin-sub">Pengajuan Surat</h4><div id="adminLetterList" class="admin-list"></div>
-          <h4 class="admin-sub mt-md">Laporan Warga</h4><div id="adminReportList" class="admin-list"></div>
-        </div>
+      <div class="modal-body">
+        <div id="surat-print-area" class="surat-paper"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close="modalCetakSurat">Tutup</button>
+        <button type="button" class="btn btn-primary" onclick="window.print()">Cetak Surat</button>
       </div>
     </div>
   </div>
 
-  <div id="toast" class="toast hidden"></div>
-  <footer class="footer"><div class="container"><p id="footerText"></p></div></footer>
+  <!-- MODAL LAPORAN -->
+  <div class="modal-backdrop" id="modalLaporan">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Kirim Aspirasi / Laporan Warga</h3>
+        <button class="modal-close" data-close="modalLaporan">&times;</button>
+      </div>
+      <form id="formLaporan">
+        <div class="modal-body">
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="laporanPelapor">Nama Pelapor *</label>
+              <input type="text" id="laporanPelapor" class="input-control" required />
+            </div>
+            <div class="form-group">
+              <label for="laporanKategori">Kategori</label>
+              <select id="laporanKategori" class="select-control">
+                <option value="Infrastruktur">Infrastruktur / Lampu Jalan</option>
+                <option value="Kebersihan">Kebersihan / Drainase</option>
+                <option value="Keamanan">Keamanan</option>
+                <option value="Sosial">Sosial / Usulan Kegiatan</option>
+              </select>
+            </div>
+            <div class="form-group full">
+              <label for="laporanJudul">Judul Laporan *</label>
+              <input type="text" id="laporanJudul" class="input-control" required />
+            </div>
+            <div class="form-group full">
+              <label for="laporanIsi">Detail Lokasi & Keterangan *</label>
+              <textarea id="laporanIsi" class="textarea-control" rows="3" required></textarea>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close="modalLaporan">Batal</button>
+          <button type="submit" class="btn btn-primary">Kirim Laporan</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script src="js/store.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

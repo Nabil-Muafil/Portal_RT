@@ -1,269 +1,532 @@
-(() => {
-  // ===== KONFIGURASI (Isi Supabase URL & Anon Key kalau sudah siap online) =====
-  const CONFIG = {
-    supabaseUrl: "",      // contoh: "https://xxxx.supabase.co"
-    supabaseAnonKey: "",  // anon public key Supabase
-    rtName: "RT 04 / RW 02",
-    location: "Kelurahan Sukamaju",
-    secretaryWa: "6281234567890",
-    treasurerWa: "6281234567891",
-    paymentInfo: "Iuran bulanan Rp 25.000/KK. Tunai ke Bendahara atau transfer ke rekening kas RT, lalu konfirmasi lewat WA.",
-  };
+const PAGE_META = {
+  dashboard: {
+    title: 'Beranda',
+    subtitle: 'Portal Informasi Warga RT 01 RW 06 Kelurahan Tunggorono',
+  },
+  warga: {
+    title: 'Direktori Warga',
+    subtitle: 'Daftar penduduk RT 01 RW 06 Kelurahan Tunggorono',
+  },
+  keuangan: {
+    title: 'Transparansi Kas & Iuran',
+    subtitle: 'Laporan buku kas RT dan status iuran bulanan per KK',
+  },
+  surat: {
+    title: 'Ajukan Surat Pengantar',
+    subtitle: 'Pengajuan surat keterangan warga & cetak surat yang telah selesai',
+  },
+  pengumuman: {
+    title: 'Pengumuman Resmi RT',
+    subtitle: 'Informasi dan pemberitahuan terbaru untuk warga RT 01 RW 06',
+  },
+  event: {
+    title: 'Event Terdekat',
+    subtitle: 'Jadwal kegiatan dan agenda warga dalam waktu dekat',
+  },
+  ronda: {
+    title: 'Jadwal Ronda Malam',
+    subtitle: 'Daftar petugas Siskamling Pos Kamling RT 01 RW 06',
+  },
+  laporan: {
+    title: 'Aspirasi & Aduan Warga',
+    subtitle: 'Kirim masukan dan pantau tindak lanjut laporan lingkungan',
+  },
+  pengurus: {
+    title: 'Pengurus & Kontak Darurat',
+    subtitle: 'Struktur organisasi RT 01 RW 06 dan nomor layanan penting',
+  },
+};
 
-  // ===== DATA DUMMY (Dipakai selama Mode Demo) =====
-  const SEED = {
-    announcements: [
-      { id: "ann-1", title: "Kerja Bakti Bersih Saluran Air", category: "Kegiatan", date: "2027-01-03", body: "Mulai pukul 07.00 WIB di depan pos ronda. Membawa cangkul atau sapu lidi masing-masing.", pinned: true },
-      { id: "ann-2", title: "Batas Pengumpulan Iuran Januari 2027", category: "Iuran", date: "2027-01-10", body: "Mohon penyelesaian iuran kebersihan & keamanan paling lambat tanggal 10.", pinned: false },
-      { id: "ann-3", title: "Perbaikan Lampu Jalan Gang 2", category: "Darurat", date: "2026-12-28", body: "Perbaikan kabel pukul 09.00–12.00 WIB. Mohon berhati-hati saat melintas.", pinned: false },
-    ],
-    cashLedger: [
-      { id: "c-1", date: "2026-12-05", description: "Iuran warga bulan Desember (48 KK)", category: "Iuran Bulanan", type: "masuk", amount: 1200000 },
-      { id: "c-2", date: "2026-12-08", description: "Honor petugas kebersihan", category: "Kebersihan", type: "keluar", amount: 450000 },
-      { id: "c-3", date: "2026-12-12", description: "Lampu LED pos ronda & gang 1", category: "Operasional", type: "keluar", amount: 185000 },
-      { id: "c-4", date: "2026-12-18", description: "Donasi rapat akhir tahun", category: "Donasi", type: "masuk", amount: 300000 },
-    ],
-    contacts: [
-      { id: "cnt-1", group: "pengurus", role: "Ketua RT", name: "Bpk. Hendra Wijaya", phone: "6281234567890", displayPhone: "0812-3456-7890" },
-      { id: "cnt-2", group: "pengurus", role: "Sekretaris", name: "Ibu Rina Kusuma", phone: "6281234567892", displayPhone: "0812-3456-7892" },
-      { id: "cnt-3", group: "pengurus", role: "Bendahara", name: "Bpk. Agus Pratama", phone: "6281234567891", displayPhone: "0812-3456-7891" },
-      { id: "cnt-4", group: "darurat", role: "Keamanan 24 Jam", name: "Pos Ronda RT 04", phone: "6281234567899", displayPhone: "0812-3456-7899" },
-      { id: "cnt-5", group: "darurat", role: "Darurat Nasional", name: "Call Center Bebas Pulsa", phone: "", displayPhone: "112" },
-      { id: "cnt-6", group: "darurat", role: "Polsek Setempat", name: "Layanan Kepolisian", phone: "", displayPhone: "110" },
-    ],
-    letterRequests: [
-      { id: "l-1", name: "Dewi Lestari", house: "Blok A-12", phone: "085712345678", type: "Surat Keterangan Domisili", neededDate: "2026-12-29", notes: "Keperluan kerja", status: "Diproses" },
-    ],
-    reports: [
-      { id: "r-1", name: "Anonim", category: "Fasilitas Umum", location: "Depan Blok C-03", description: "Lampu jalan berkedip.", status: "Menunggu" },
-    ],
-  };
+let state = loadState();
+let currentPage = 'dashboard';
 
-  const STORAGE_KEY = "web_rt_demo_v1";
-  const hasSupa = Boolean(CONFIG.supabaseUrl && CONFIG.supabaseAnonKey && window.supabase?.createClient);
-  const sb = hasSupa ? window.supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey) : null;
+function navigateTo(page) {
+  currentPage = page;
+  document.querySelectorAll('.nav-item').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.page === page);
+  });
+  document.querySelectorAll('.page-section').forEach((sec) => {
+    sec.classList.toggle('active', sec.id === `page-${page}`);
+  });
+  const meta = PAGE_META[page] || PAGE_META.dashboard;
+  document.getElementById('pageTitle').textContent = meta.title;
+  document.getElementById('pageSubtitle').textContent = meta.subtitle;
 
-  const state = { announcements: [], cashLedger: [], contacts: [], letterRequests: [], reports: [], annFilter: "Semua", cashMonth: "ALL", cashType: "ALL", photoDataUrl: "", session: null };
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('sidebarOverlay').classList.remove('open');
+  renderAll();
+}
 
-  const $ = (id) => document.getElementById(id);
-  const rp = (n) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(Number(n) || 0);
-  const fmtDate = (iso) => iso ? new Date(iso + (iso.length === 10 ? "T00:00:00" : "")).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) : "-";
-  const esc = (s) => {
-    const el = document.createElement("div");
-    el.textContent = String(s ?? "");
-    return el.innerHTML;
-  };
+function updateBadges() {
+  document.getElementById('badgeWarga').textContent = state.warga.length;
+  const pendingSurat = state.surat.filter((s) => s.status !== 'Selesai').length;
+  document.getElementById('badgeSurat').textContent = pendingSurat;
+  const openLaporan = state.laporan.filter((l) => l.status !== 'Selesai').length;
+  document.getElementById('badgeLaporan').textContent = openLaporan;
+}
 
-  let toastTimer;
-  const toast = (msg) => { $("toast").textContent = msg; $("toast").classList.remove("hidden"); clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").classList.add("hidden"), 3000); };
+function renderDashboard() {
+  const kkList = getUniqueKKList(state);
+  const { saldo } = getSaldoKas(state);
+  const pendingSurat = state.surat.filter((s) => s.status !== 'Selesai').length;
+  const laki = state.warga.filter((w) => w.gender === 'Laki-laki').length;
+  const perempuan = state.warga.length - laki;
+  const tetap = state.warga.filter((w) => w.status === 'Tetap').length;
+  const kontrak = state.warga.length - tetap;
 
-  const saveLocal = () => { if (!hasSupa) localStorage.setItem(STORAGE_KEY, JSON.stringify({ announcements: state.announcements, cashLedger: state.cashLedger, contacts: state.contacts, letterRequests: state.letterRequests, reports: state.reports })); };
-  const loadLocal = () => {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    Object.assign(state, raw ? JSON.parse(raw) : structuredClone(SEED));
-    if (!raw) saveLocal();
-  };
+  document.getElementById('dashboardStats').innerHTML = `
+    <div class="stat-card">
+      <div>
+        <div class="stat-label">Total Warga Terdata</div>
+        <div class="stat-value">${state.warga.length} Jiwa</div>
+        <div class="stat-sub">${laki} Laki-laki • ${perempuan} Perempuan</div>
+      </div>
+      <div class="stat-icon teal">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div>
+        <div class="stat-label">Kepala Keluarga (KK)</div>
+        <div class="stat-value">${kkList.length} KK</div>
+        <div class="stat-sub">${tetap} Tetap • ${kontrak} Kontrak</div>
+      </div>
+      <div class="stat-icon blue">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div>
+        <div class="stat-label">Saldo Kas RT 01</div>
+        <div class="stat-value">${formatRupiah(saldo)}</div>
+        <div class="stat-sub">Transparansi keuangan RT</div>
+      </div>
+      <div class="stat-icon green">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div>
+        <div class="stat-label">Antrean Surat</div>
+        <div class="stat-value">${pendingSurat} Berkas</div>
+        <div class="stat-sub">Total ${state.surat.length} pengajuan surat</div>
+      </div>
+      <div class="stat-icon amber">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/></svg>
+      </div>
+    </div>
+  `;
 
-  async function loadAll() {
-    if (!sb) { loadLocal(); return renderAll(); }
-    const [a, c, k] = await Promise.all([
-      sb.from("announcements").select("*").order("pinned", { ascending: false }).order("date", { ascending: false }),
-      sb.from("cash_ledger").select("*").order("date", { ascending: false }),
-      sb.from("contacts").select("*").order("id", { ascending: true }),
-    ]);
-    if (a.error || c.error || k.error) { toast("Gagal memuat Supabase, pakai data lokal."); loadLocal(); return renderAll(); }
-    state.announcements = a.data || []; state.cashLedger = c.data || []; state.contacts = k.data || [];
-    if (state.session) {
-      const [l, r] = await Promise.all([
-        sb.from("letter_requests").select("*").order("created_at", { ascending: false }),
-        sb.from("reports").select("*").order("created_at", { ascending: false }),
-      ]);
-      state.letterRequests = (l.data || []).map((x) => ({ ...x, neededDate: x.needed_date }));
-      state.reports = r.data || [];
-    }
-    renderAll();
+  // Pengumuman
+  document.getElementById('dashboardPengumuman').innerHTML = state.pengumuman.slice(0, 3).map((p) => `
+    <div class="feed-item">
+      <div class="feed-item-header">
+        <span class="feed-item-title">${escapeHtml(p.judul)}</span>
+        <span class="badge badge-teal">${escapeHtml(p.kategori)}</span>
+      </div>
+      <div class="feed-item-meta">${formatTanggal(p.tanggal)}</div>
+      <div style="font-size:0.86rem; color:#334155;">${escapeHtml(p.isi)}</div>
+    </div>
+  `).join('') || '<div class="empty-state">Belum ada pengumuman.</div>';
+
+  // Event Terdekat
+  const sortedEvents = [...(state.events || [])].sort((a, b) => a.tanggal.localeCompare(b.tanggal));
+  document.getElementById('dashboardEvents').innerHTML = sortedEvents.slice(0, 3).map((ev) => `
+    <div class="feed-item">
+      <div class="feed-item-header">
+        <span class="feed-item-title">${escapeHtml(ev.nama)}</span>
+        <span class="badge badge-info">${formatTanggal(ev.tanggal)}</span>
+      </div>
+      <div class="feed-item-meta">${escapeHtml(ev.waktu)} • ${escapeHtml(ev.lokasi)}</div>
+      <div style="font-size:0.85rem; color:#334155;">${escapeHtml(ev.keterangan)}</div>
+    </div>
+  `).join('') || '<div class="empty-state">Belum ada event terdekat.</div>';
+
+  // Demografi & Iuran
+  const activeMonth = 'Desember 2026';
+  const paidKK = (state.iuran[activeMonth] || []).length;
+  const totalKK = kkList.length || 1;
+  const pctIuran = Math.round((paidKK / totalKK) * 100);
+  const pctLaki = state.warga.length ? Math.round((laki / state.warga.length) * 100) : 0;
+  const pctTetap = state.warga.length ? Math.round((tetap / state.warga.length) * 100) : 0;
+
+  document.getElementById('dashboardDemografi').innerHTML = `
+    <div style="display:flex; flex-direction:column; gap:1.1rem;">
+      <div>
+        <div style="display:flex; justify-content:space-between; font-size:0.85rem; font-weight:600;">
+          <span>Kepatuhan Iuran (${activeMonth})</span>
+          <span>${paidKK}/${kkList.length} KK (${pctIuran}%)</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill" style="width:${pctIuran}%"></div></div>
+      </div>
+      <div>
+        <div style="display:flex; justify-content:space-between; font-size:0.85rem; font-weight:600;">
+          <span>Komposisi Gender (Laki-laki vs Perempuan)</span>
+          <span>${pctLaki}% / ${100 - pctLaki}%</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill" style="width:${pctLaki}%; background:#2563eb;"></div></div>
+      </div>
+      <div>
+        <div style="display:flex; justify-content:space-between; font-size:0.85rem; font-weight:600;">
+          <span>Status Warga Tetap</span>
+          <span>${tetap} dari ${state.warga.length} jiwa (${pctTetap}%)</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill" style="width:${pctTetap}%; background:#16a34a;"></div></div>
+      </div>
+    </div>
+  `;
+
+  // Ronda hari ini
+  const hariNames = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+  const todayName = hariNames[new Date().getDay()];
+  document.getElementById('rondaTodayLabel').textContent = `Jadwal Malam ${todayName} (22.00 - 04.00 WIB)`;
+  const todayRonda = state.ronda.find((r) => r.hari === todayName) || state.ronda[0];
+  document.getElementById('dashboardRonda').innerHTML = `
+    <div class="ronda-card today">
+      <div class="ronda-day">
+        <span>Malam ${escapeHtml(todayRonda.hari)}</span>
+        <span class="badge badge-teal">Hari Ini</span>
+      </div>
+      <ul class="ronda-members">
+        ${todayRonda.petugas.map((p) => `<li>• ${escapeHtml(p)}</li>`).join('')}
+      </ul>
+    </div>
+  `;
+}
+
+function renderWarga() {
+  const q = document.getElementById('searchWarga').value.trim().toLowerCase();
+  const statusFilter = document.getElementById('filterStatusWarga').value;
+  const genderFilter = document.getElementById('filterGenderWarga').value;
+
+  const filtered = state.warga.filter((w) => {
+    const matchQ = !q || [w.nama, w.alamat].some((v) => v.toLowerCase().includes(q));
+    const matchStatus = !statusFilter || w.status === statusFilter;
+    const matchGender = !genderFilter || w.gender === genderFilter;
+    return matchQ && matchStatus && matchGender;
+  });
+
+  const tbody = document.getElementById('tbodyWarga');
+  if (!filtered.length) {
+    tbody.innerHTML = '<tr><td colspan="5" class="empty-state">Tidak ada data warga yang cocok.</td></tr>';
+    return;
   }
 
-  function switchView(v, tab) {
-    document.querySelectorAll(".view").forEach((el) => el.classList.toggle("active", el.id === `view-${v}`));
-    document.querySelectorAll("[data-view]").forEach((b) => b.classList.toggle("active", b.dataset.view === v));
-    if (tab) switchService(tab);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-  function switchService(t) {
-    document.querySelectorAll("[data-service-tab]").forEach((b) => b.classList.toggle("active", b.dataset.serviceTab === t));
-    document.querySelectorAll(".service-panel").forEach((p) => p.classList.toggle("active", p.id === `service-${t}`));
-  }
+  tbody.innerHTML = filtered.map((w) => `
+    <tr>
+      <td style="font-weight:700;">${escapeHtml(w.nama)}</td>
+      <td>${escapeHtml(w.hubungan)}</td>
+      <td>${w.gender === 'Laki-laki' ? 'L' : 'P'}</td>
+      <td>${escapeHtml(w.alamat)}</td>
+      <td><span class="badge ${w.status === 'Tetap' ? 'badge-teal' : 'badge-warning'}">${escapeHtml(w.status)}</span></td>
+    </tr>
+  `).join('');
+}
 
-  function renderAll() {
-    $("headerRtName").textContent = CONFIG.rtName;
-    $("headerLocation").textContent = CONFIG.location;
-    $("paymentInfoText").textContent = CONFIG.paymentInfo;
-    $("footerText").textContent = `© ${new Date().getFullYear()} Portal Digital ${CONFIG.rtName} · ${CONFIG.location}`;
-    $("treasurerWaBtn").href = `https://wa.me/${CONFIG.treasurerWa}?text=${encodeURIComponent(`Halo Bendahara ${CONFIG.rtName}, saya ingin konfirmasi pembayaran iuran kas RT.`)}`;
-    $("modeBadge").textContent = hasSupa ? "Supabase Live" : "Mode Demo";
-    $("modeBadge").classList.toggle("live", hasSupa);
+function renderKeuangan() {
+  const { masuk, keluar, saldo } = getSaldoKas(state);
+  document.getElementById('keuanganStats').innerHTML = `
+    <div class="stat-card">
+      <div><div class="stat-label">Saldo Kas Saat Ini</div><div class="stat-value">${formatRupiah(saldo)}</div></div>
+      <div class="stat-icon teal">Rp</div>
+    </div>
+    <div class="stat-card">
+      <div><div class="stat-label">Total Pemasukan</div><div class="stat-value">${formatRupiah(masuk)}</div></div>
+      <div class="stat-icon green">+</div>
+    </div>
+    <div class="stat-card">
+      <div><div class="stat-label">Total Pengeluaran</div><div class="stat-value">${formatRupiah(keluar)}</div></div>
+      <div class="stat-icon amber">-</div>
+    </div>
+    <div class="stat-card">
+      <div><div class="stat-label">Iuran Wajib / KK</div><div class="stat-value">${formatRupiah(IURAN_NOMINAL)}</div></div>
+      <div class="stat-icon blue">/bln</div>
+    </div>
+  `;
 
-    const balance = state.cashLedger.reduce((s, i) => s + (i.type === "masuk" ? +i.amount : -i.amount), 0);
-    $("heroBalance").textContent = rp(balance);
+  const jenisFilter = document.getElementById('filterJenisKas').value;
+  const rows = state.kas
+    .filter((k) => !jenisFilter || k.jenis === jenisFilter)
+    .sort((a, b) => b.tanggal.localeCompare(a.tanggal));
 
-    const sortedAnn = [...state.announcements].sort((a, b) => (a.pinned !== b.pinned ? (a.pinned ? -1 : 1) : String(b.date).localeCompare(String(a.date))));
-    const next = sortedAnn.find((a) => a.category === "Kegiatan") || sortedAnn[0];
-    $("heroNextEvent").textContent = next ? `${next.title} (${fmtDate(next.date)})` : "Belum ada agenda";
+  document.getElementById('tbodyKas').innerHTML = rows.map((k) => `
+    <tr>
+      <td>${formatTanggal(k.tanggal)}</td>
+      <td style="font-weight:600;">${escapeHtml(k.keterangan)}</td>
+      <td><span class="badge badge-neutral">${escapeHtml(k.kategori)}</span></td>
+      <td><span class="badge ${k.jenis === 'Masuk' ? 'badge-success' : 'badge-danger'}">${k.jenis === 'Masuk' ? 'Pemasukan' : 'Pengeluaran'}</span></td>
+      <td style="font-weight:700; color:${k.jenis === 'Masuk' ? 'var(--success)' : 'var(--danger)'};">
+        ${k.jenis === 'Masuk' ? '+' : '-'} ${formatRupiah(k.nominal)}
+      </td>
+    </tr>
+  `).join('') || '<tr><td colspan="5" class="empty-state">Belum ada transaksi kas.</td></tr>';
 
-    const annShown = state.annFilter === "Semua" ? sortedAnn : sortedAnn.filter((a) => a.category === state.annFilter);
-    $("announcementList").innerHTML = annShown.length
-      ? annShown.map((a) => `<article class="ann-card ${a.pinned ? "pinned" : ""}"><div class="ann-meta">${a.pinned ? `<span class="badge badge-pin">Pin</span>` : ""}<span class="badge badge-${esc(a.category.toLowerCase())}">${esc(a.category)}</span><span class="small muted">${fmtDate(a.date)}</span></div><h4 class="ann-title">${esc(a.title)}</h4><p class="ann-body">${esc(a.body)}</p></article>`).join("")
-      : `<div class="card empty-state">Belum ada pengumuman di kategori ini.</div>`;
+  renderIuranChecklist();
+}
 
-    const months = [...new Set(state.cashLedger.map((c) => c.date?.slice(0, 7)).filter(Boolean))].sort().reverse();
-    $("cashMonthFilter").innerHTML = `<option value="ALL">Semua Bulan</option>` + months.map((m) => `<option value="${m}">${m}</option>`).join("");
-    $("cashMonthFilter").value = months.includes(state.cashMonth) ? state.cashMonth : "ALL";
-    state.cashMonth = $("cashMonthFilter").value;
-
-    const filteredCash = state.cashLedger.filter((c) => (state.cashMonth === "ALL" || c.date?.startsWith(state.cashMonth)) && (state.cashType === "ALL" || c.type === state.cashType)).sort((a, b) => String(b.date).localeCompare(String(a.date)));
-    const inc = filteredCash.filter((c) => c.type === "masuk").reduce((s, c) => s + +c.amount, 0);
-    const exp = filteredCash.filter((c) => c.type === "keluar").reduce((s, c) => s + +c.amount, 0);
-    $("kpiTotalBalance").textContent = rp(balance); $("kpiIncome").textContent = rp(inc); $("kpiExpense").textContent = rp(exp);
-    $("cashCountLabel").textContent = `${filteredCash.length} transaksi`;
-    $("cashTableBody").innerHTML = filteredCash.length
-      ? filteredCash.map((c) => `<tr><td>${fmtDate(c.date)}</td><td>${esc(c.description)}</td><td><span class="badge ${c.type === "masuk" ? "badge-status-selesai" : "badge-darurat"}">${esc(c.category)}</span></td><td class="text-right ${c.type === "masuk" ? "text-emerald" : "text-rose"}"><strong>${c.type === "masuk" ? "+" : "-"} ${rp(c.amount)}</strong></td></tr>`).join("")
-      : `<tr><td colspan="4" class="empty-state">Tidak ada transaksi.</td></tr>`;
-
-    const renderGrp = (elId, grp) => {
-      $(elId).innerHTML = state.contacts.filter((c) => c.group === grp).map((c) => {
-        const btn = c.phone ? `<a class="btn btn-primary btn-xs" href="https://wa.me/${esc(c.phone)}" target="_blank" rel="noopener">Chat WA</a>` : `<a class="btn btn-outline btn-xs" href="tel:${esc(c.displayPhone.replace(/[^0-9+]/g, ""))}">Telepon</a>`;
-        return `<div class="contact-card"><div><div class="contact-role">${esc(c.role)}</div><div class="contact-name">${esc(c.name)}</div><div class="contact-phone">${esc(c.displayPhone)}</div></div>${btn}</div>`;
-      }).join("");
-    };
-    renderGrp("managementContacts", "pengurus"); renderGrp("emergencyContacts", "darurat");
-
-    if (state.session) renderAdmin();
-  }
-
-  function renderAdmin() {
-    $("adminAnnouncementList").innerHTML = state.announcements.map((a) => `<div class="admin-item"><div><strong>${esc(a.title)}</strong><div class="muted">${esc(a.category)} · ${fmtDate(a.date)}</div></div><button class="btn btn-danger-outline btn-xs" data-del-ann="${esc(a.id)}">Hapus</button></div>`).join("");
-    $("adminCashList").innerHTML = state.cashLedger.map((c) => `<div class="admin-item"><div><strong>${esc(c.description)}</strong><div class="muted">${fmtDate(c.date)} · ${c.type === "masuk" ? "+" : "-"} ${rp(c.amount)}</div></div><button class="btn btn-danger-outline btn-xs" data-del-cash="${esc(c.id)}">Hapus</button></div>`).join("");
-    $("adminLetterList").innerHTML = state.letterRequests.map((l) => `<div class="admin-item"><div><strong>${esc(l.name)} (${esc(l.house)})</strong><div class="muted">${esc(l.type)} · ${fmtDate(l.neededDate)}</div></div><select class="input input-sm" style="width:auto" data-st-ltr="${esc(l.id)}"><option ${l.status === "Menunggu" ? "selected" : ""}>Menunggu</option><option ${l.status === "Diproses" ? "selected" : ""}>Diproses</option><option ${l.status === "Selesai" ? "selected" : ""}>Selesai</option></select></div>`).join("");
-    $("adminReportList").innerHTML = state.reports.map((r) => `<div class="admin-item"><div><strong>${esc(r.category)} — ${esc(r.location)}</strong><div class="muted">${esc(r.name)}: ${esc(r.description)}</div></div><select class="input input-sm" style="width:auto" data-st-rep="${esc(r.id)}"><option ${r.status === "Menunggu" ? "selected" : ""}>Menunggu</option><option ${r.status === "Diproses" ? "selected" : ""}>Diproses</option><option ${r.status === "Selesai" ? "selected" : ""}>Selesai</option></select></div>`).join("");
-  }
-
-  function compressImage(file, maxDim = 1024, quality = 0.72) {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onerror = reject;
-      reader.onload = () => {
-        const img = new Image();
-        img.onerror = reject;
-        img.onload = () => {
-          let { width, height } = img;
-          if (width > maxDim || height > maxDim) {
-            const r = Math.min(maxDim / width, maxDim / height);
-            width = Math.round(width * r); height = Math.round(height * r);
-          }
-          const cv = document.createElement("canvas"); cv.width = width; cv.height = height;
-          cv.getContext("2d").drawImage(img, 0, 0, width, height);
-          resolve(cv.toDataURL("image/jpeg", quality));
-        };
-        img.src = reader.result;
-      };
-      reader.readAsDataURL(file);
+function renderIuranChecklist() {
+  const selectBulan = document.getElementById('selectBulanIuran');
+  if (!selectBulan.options.length) {
+    BULAN_LIST.forEach((b) => {
+      const opt = document.createElement('option');
+      opt.value = b;
+      opt.textContent = b;
+      if (b === 'Desember 2026') opt.selected = true;
+      selectBulan.appendChild(opt);
     });
   }
+  const bulan = selectBulan.value;
+  const paidList = state.iuran[bulan] || [];
+  const kkList = getUniqueKKList(state);
 
-  // Event bindings
-  document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => switchView(b.dataset.view)));
-  document.querySelectorAll("[data-goto]").forEach((b) => b.addEventListener("click", () => switchView(b.dataset.goto, b.dataset.service)));
-  document.querySelectorAll("[data-service-tab]").forEach((b) => b.addEventListener("click", () => switchService(b.dataset.serviceTab)));
+  document.getElementById('tbodyIuran').innerHTML = kkList.map((item) => {
+    const isPaid = paidList.includes(item.kk);
+    return `
+      <tr>
+        <td style="font-weight:600;">${escapeHtml(item.kepala)}</td>
+        <td>${escapeHtml(item.alamat)}</td>
+        <td>${renderStatusBadge(isPaid ? 'Lunas' : 'Belum Lunas')}</td>
+      </tr>
+    `;
+  }).join('') || '<tr><td colspan="3" class="empty-state">Belum ada data KK.</td></tr>';
+}
 
-  $("announcementFilters").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-category]"); if (!b) return;
-    state.annFilter = b.dataset.category;
-    document.querySelectorAll("#announcementFilters .chip").forEach((c) => c.classList.toggle("active", c === b));
+function renderSurat() {
+  const statusFilter = document.getElementById('filterStatusSurat').value;
+  const rows = state.surat.filter((s) => !statusFilter || s.status === statusFilter);
+
+  document.getElementById('tbodySurat').innerHTML = rows.map((s) => `
+    <tr>
+      <td>
+        <div style="font-weight:700;">${escapeHtml(s.nomor)}</div>
+        <div style="font-size:0.78rem; color:var(--text-muted);">${formatTanggal(s.tanggal)}</div>
+      </td>
+      <td style="font-weight:600;">${escapeHtml(s.pemohon)}</td>
+      <td>${escapeHtml(s.jenis)}</td>
+      <td style="max-width:260px;">${escapeHtml(s.keperluan)}</td>
+      <td>${renderStatusBadge(s.status)}</td>
+      <td>
+        ${s.status === 'Selesai'
+          ? `<button class="btn btn-outline btn-sm" onclick="previewSurat(${s.id})">Cetak</button>`
+          : '<span style="font-size:0.78rem; color:var(--text-muted);">Menunggu Admin</span>'}
+      </td>
+    </tr>
+  `).join('') || '<tr><td colspan="6" class="empty-state">Belum ada pengajuan surat.</td></tr>';
+}
+
+function renderKegiatan() {
+  document.getElementById('listPengumuman').innerHTML = state.pengumuman.map((p) => `
+    <div class="feed-item">
+      <div class="feed-item-header">
+        <span class="feed-item-title">${escapeHtml(p.judul)}</span>
+        <span class="badge badge-teal">${escapeHtml(p.kategori)}</span>
+      </div>
+      <div class="feed-item-meta">Jadwal: ${formatTanggal(p.tanggal)}</div>
+      <div style="font-size:0.9rem; color:#334155;">${escapeHtml(p.isi)}</div>
+    </div>
+  `).join('') || '<div class="empty-state">Belum ada pengumuman.</div>';
+
+  const sortedEvents = [...(state.events || [])].sort((a, b) => a.tanggal.localeCompare(b.tanggal));
+  document.getElementById('listEvents').innerHTML = sortedEvents.map((ev) => `
+    <div class="feed-item">
+      <div class="feed-item-header">
+        <span class="feed-item-title">${escapeHtml(ev.nama)}</span>
+        <span class="badge badge-info">${formatTanggal(ev.tanggal)}</span>
+      </div>
+      <div class="feed-item-meta">${escapeHtml(ev.waktu)} • ${escapeHtml(ev.lokasi)}</div>
+      <div style="font-size:0.9rem; color:#334155;">${escapeHtml(ev.keterangan)}</div>
+    </div>
+  `).join('') || '<div class="empty-state">Belum ada event terdekat.</div>';
+
+  const hariNames = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+  const todayName = hariNames[new Date().getDay()];
+  document.getElementById('gridRonda').innerHTML = state.ronda.map((r) => `
+    <div class="ronda-card ${r.hari === todayName ? 'today' : ''}">
+      <div class="ronda-day">
+        <span>${escapeHtml(r.hari)}</span>
+        ${r.hari === todayName ? '<span class="badge badge-teal">Malam Ini</span>' : ''}
+      </div>
+      <ul class="ronda-members">
+        ${r.petugas.map((pt) => `<li>• ${escapeHtml(pt)}</li>`).join('')}
+      </ul>
+    </div>
+  `).join('');
+}
+
+function renderLaporan() {
+  document.getElementById('listLaporan').innerHTML = state.laporan.map((l) => `
+    <div class="feed-item">
+      <div class="feed-item-header">
+        <div>
+          <span class="feed-item-title">${escapeHtml(l.judul)}</span>
+          <span class="badge badge-neutral" style="margin-left:0.4rem;">${escapeHtml(l.kategori)}</span>
+        </div>
+        ${renderStatusBadge(l.status)}
+      </div>
+      <div class="feed-item-meta">Pelapor: ${escapeHtml(l.pelapor)} • ${formatTanggal(l.tanggal)}</div>
+      <div style="font-size:0.9rem; color:#334155;">${escapeHtml(l.isi)}</div>
+    </div>
+  `).join('') || '<div class="empty-state">Belum ada laporan warga.</div>';
+}
+
+function renderPengurus() {
+  document.getElementById('gridPengurus').innerHTML = state.pengurus.map((p) => {
+    const initials = p.nama.split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase();
+    return `
+      <div class="pengurus-card">
+        <div class="avatar-circle">${escapeHtml(initials)}</div>
+        <div>
+          <div style="font-size:0.78rem; font-weight:700; color:var(--primary); text-transform:uppercase;">${escapeHtml(p.jabatan)}</div>
+          <div style="font-weight:700; font-size:1rem;">${escapeHtml(p.nama)}</div>
+          <div style="font-size:0.82rem; color:var(--text-muted); margin-top:0.15rem;">${escapeHtml(p.tugas)}</div>
+          <div style="font-size:0.82rem; font-weight:600; margin-top:0.3rem;">HP/WA: ${escapeHtml(p.hp)}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  document.getElementById('gridKontakDarurat').innerHTML = state.kontakDarurat.map((c) => `
+    <div class="feed-item" style="background:var(--surface);">
+      <div class="feed-item-title">${escapeHtml(c.nama)}</div>
+      <div style="font-size:1.05rem; font-weight:800; color:var(--primary);">${escapeHtml(c.nomor)}</div>
+      <div class="feed-item-meta">${escapeHtml(c.ket)}</div>
+    </div>
+  `).join('');
+}
+
+function renderAll() {
+  state = loadState();
+  updateBadges();
+  renderDashboard();
+  renderWarga();
+  renderKeuangan();
+  renderSurat();
+  renderKegiatan();
+  renderLaporan();
+  renderPengurus();
+}
+
+window.previewSurat = function (id) {
+  const s = state.surat.find((item) => item.id === id);
+  if (!s) return;
+  document.getElementById('surat-print-area').innerHTML = `
+    <div class="surat-kop">
+      <h4>RUKUN TETANGGA 01 RUKUN WARGA 06</h4>
+      <h4>KELURAHAN TUNGGORONO</h4>
+      <p>Sekretariat: Jl. Tunggorono Indah Blok A No. 01, Kelurahan Tunggorono</p>
+    </div>
+    <div class="surat-title">
+      <h5>${escapeHtml(s.jenis)}</h5>
+      <div>Nomor: ${escapeHtml(s.nomor)}</div>
+    </div>
+    <p>Yang bertanda tangan di bawah ini, Ketua RT 01 RW 06 Kelurahan Tunggorono, menerangkan dengan sebenarnya bahwa:</p>
+    <table class="surat-table">
+      <tr><td style="width:160px;">Nama Lengkap</td><td style="width:16px;">:</td><td><strong>${escapeHtml(s.pemohon)}</strong></td></tr>
+      <tr><td>NIK</td><td>:</td><td>${escapeHtml(s.nik)}</td></tr>
+      <tr><td>Alamat</td><td>:</td><td>${escapeHtml(s.alamat)}, RT 01 RW 06 Kel. Tunggorono</td></tr>
+      <tr><td>Keperluan</td><td>:</td><td>${escapeHtml(s.keperluan)}</td></tr>
+    </table>
+    <p>Demikian surat pengantar/keterangan ini dibuat dengan sebenarnya agar dapat dipergunakan sebagaimana mestinya.</p>
+    <div class="surat-sign">
+      <div class="surat-sign-box">
+        <div>Tunggorono, ${formatTanggal(s.tanggal)}</div>
+        <div>Ketua RT 01 RW 06</div>
+        <div style="height:64px;"></div>
+        <div><strong><u>Budi Santoso</u></strong></div>
+      </div>
+    </div>
+  `;
+  openModal('modalCetakSurat');
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+  const session = getSession();
+  const linkAdmin = document.getElementById('linkPanelAdmin');
+  if (session) {
+    linkAdmin.href = 'admin.html';
+    linkAdmin.querySelector('span').textContent = `Panel Admin (${session.username})`;
+  }
+
+  document.querySelectorAll('.nav-item').forEach((btn) => {
+    btn.addEventListener('click', () => navigateTo(btn.dataset.page));
+  });
+
+  document.getElementById('menuToggle').addEventListener('click', () => {
+    document.getElementById('sidebar').classList.toggle('open');
+    document.getElementById('sidebarOverlay').classList.toggle('open');
+  });
+  document.getElementById('sidebarOverlay').addEventListener('click', () => {
+    document.getElementById('sidebar').classList.remove('open');
+    document.getElementById('sidebarOverlay').classList.remove('open');
+  });
+
+  document.querySelectorAll('[data-close]').forEach((btn) => {
+    btn.addEventListener('click', () => closeModal(btn.dataset.close));
+  });
+
+  document.querySelectorAll('.tab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.querySelectorAll('.tab-panel').forEach((panel) => {
+        panel.style.display = panel.id === btn.dataset.tab ? 'block' : 'none';
+      });
+    });
+  });
+
+  ['searchWarga', 'filterStatusWarga', 'filterGenderWarga'].forEach((id) => {
+    document.getElementById(id).addEventListener('input', renderWarga);
+  });
+  document.getElementById('filterJenisKas').addEventListener('change', renderKeuangan);
+  document.getElementById('selectBulanIuran').addEventListener('change', renderIuranChecklist);
+  document.getElementById('filterStatusSurat').addEventListener('change', renderSurat);
+
+  document.getElementById('btnTambahSurat').addEventListener('click', () => {
+    document.getElementById('formSurat').reset();
+    openModal('modalSurat');
+  });
+
+  document.getElementById('btnTambahLaporan').addEventListener('click', () => {
+    document.getElementById('formLaporan').reset();
+    openModal('modalLaporan');
+  });
+
+  document.getElementById('formSurat').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const nextNum = String(state.surat.length + 14).padStart(3, '0');
+    state.surat.unshift({
+      id: Date.now(),
+      nomor: `${nextNum}/RT01-RW06/XII/2026`,
+      tanggal: new Date().toISOString().slice(0, 10),
+      pemohon: document.getElementById('suratPemohon').value.trim(),
+      nik: document.getElementById('suratNik').value.trim(),
+      jenis: document.getElementById('suratJenis').value,
+      alamat: document.getElementById('suratAlamat').value.trim(),
+      keperluan: document.getElementById('suratKeperluan').value.trim(),
+      status: 'Menunggu',
+    });
+    saveState(state);
+    closeModal('modalSurat');
     renderAll();
+    showToast('Pengajuan surat berhasil dikirim ke Admin RT.');
   });
-  $("cashMonthFilter").addEventListener("change", (e) => { state.cashMonth = e.target.value; renderAll(); });
-  $("cashTypeFilter").addEventListener("change", (e) => { state.cashType = e.target.value; renderAll(); });
 
-  $("letterDate").value = $("annDate").value = $("cashDate").value = today();
-
-  $("letterForm").addEventListener("submit", async (e) => {
+  document.getElementById('formLaporan').addEventListener('submit', (e) => {
     e.preventDefault();
-    const d = { name: $("letterName").value.trim(), house: $("letterHouse").value.trim(), phone: $("letterPhone").value.trim(), type: $("letterType").value, neededDate: $("letterDate").value, notes: $("letterNotes").value.trim(), status: "Menunggu" };
-    if (!d.name || !d.house || !d.phone || !d.type || !d.neededDate) return toast("Lengkapi kolom wajib (*).");
-    if (sb) { const { error } = await sb.from("letter_requests").insert({ name: d.name, house: d.house, phone: d.phone, type: d.type, needed_date: d.neededDate, notes: d.notes, status: d.status }); if (error) return toast("Error: " + error.message); }
-    else { state.letterRequests.unshift({ id: `l-${Date.now()}`, ...d }); saveLocal(); }
-    const msg = [`Halo Pengurus ${CONFIG.rtName}, saya mengajukan *Surat Pengantar*.`, `Nama: ${d.name}`, `Blok/Rumah: ${d.house}`, `No. WA: ${d.phone}`, `Keperluan: ${d.type}`, `Tanggal: ${fmtDate(d.neededDate)}`, d.notes ? `Catatan: ${d.notes}` : ""].filter(Boolean).join("\n");
-    window.open(`https://wa.me/${CONFIG.secretaryWa}?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
-    e.target.reset(); $("letterDate").value = today(); if (state.session) renderAdmin();
-    toast("Tersimpan! Membuka WhatsApp pengurus...");
+    state.laporan.unshift({
+      id: Date.now(),
+      tanggal: new Date().toISOString().slice(0, 10),
+      pelapor: document.getElementById('laporanPelapor').value.trim(),
+      kategori: document.getElementById('laporanKategori').value,
+      judul: document.getElementById('laporanJudul').value.trim(),
+      isi: document.getElementById('laporanIsi').value.trim(),
+      status: 'Baru',
+    });
+    saveState(state);
+    closeModal('modalLaporan');
+    renderAll();
+    showToast('Laporan warga berhasil dikirim.');
   });
 
-  $("reportPhoto").addEventListener("change", async (e) => {
-    const f = e.target.files?.[0]; if (!f) return;
-    const out = await compressImage(f); state.photoDataUrl = out;
-    $("photoPreviewImg").src = out;
-    $("photoSizeInfo").textContent = `${Math.round(f.size / 1024)} KB → ~${Math.round((out.length * 3) / 4 / 1024)} KB`;
-    $("photoPreviewWrap").classList.remove("hidden");
-  });
-  $("removePhotoBtn").addEventListener("click", () => { $("reportPhoto").value = ""; state.photoDataUrl = ""; $("photoPreviewWrap").classList.add("hidden"); });
-
-  $("reportForm").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const d = { name: $("reportName").value.trim() || "Anonim", category: $("reportCategory").value, location: $("reportLocation").value.trim(), description: $("reportDesc").value.trim(), status: "Menunggu" };
-    if (!d.category || !d.location || !d.description) return toast("Lengkapi kategori, lokasi, dan uraian.");
-    if (sb) { const { error } = await sb.from("reports").insert({ ...d, photo_url: "" }); if (error) return toast("Error: " + error.message); }
-    else { state.reports.unshift({ id: `r-${Date.now()}`, ...d, photoDataUrl: state.photoDataUrl }); saveLocal(); }
-    e.target.reset(); state.photoDataUrl = ""; $("photoPreviewWrap").classList.add("hidden"); if (state.session) renderAdmin();
-    toast("Laporan berhasil dikirim!");
-  });
-
-  // Admin modal
-  $("openAdminBtn").addEventListener("click", () => $("adminModal").classList.remove("hidden"));
-  $("closeAdminBtn").addEventListener("click", () => $("adminModal").classList.add("hidden"));
-  $("adminLoginForm").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const email = $("adminEmail").value.trim(), password = $("adminPassword").value;
-    if (sb) { const { data, error } = await sb.auth.signInWithPassword({ email, password }); if (error) return toast("Login gagal: " + error.message); state.session = { email: data.user.email }; }
-    else state.session = { email };
-    $("adminLoginView").classList.add("hidden"); $("adminDashboardView").classList.remove("hidden");
-    $("adminUserLabel").textContent = `Login: ${state.session.email}`;
-    await loadAll(); toast("Berhasil masuk admin.");
-  });
-  $("adminLogoutBtn").addEventListener("click", async () => {
-    if (sb) await sb.auth.signOut(); state.session = null;
-    $("adminDashboardView").classList.add("hidden"); $("adminLoginView").classList.remove("hidden");
-  });
-  document.querySelectorAll("[data-admin-tab]").forEach((b) => b.addEventListener("click", () => {
-    document.querySelectorAll("[data-admin-tab]").forEach((x) => x.classList.toggle("active", x === b));
-    document.querySelectorAll(".admin-panel").forEach((p) => p.classList.toggle("active", p.id === `admin-tab-${b.dataset.adminTab}`));
-  }));
-
-  $("adminAnnouncementForm").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const p = { title: $("annTitle").value.trim(), category: $("annCategory").value, date: $("annDate").value, body: $("annBody").value.trim(), pinned: $("annPinned").checked };
-    if (sb) { const { error } = await sb.from("announcements").insert(p); if (error) return toast(error.message); }
-    else { state.announcements.unshift({ id: `a-${Date.now()}`, ...p }); saveLocal(); }
-    e.target.reset(); $("annDate").value = today(); await loadAll(); toast("Pengumuman ditambahkan.");
-  });
-  $("adminCashForm").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const p = { type: $("cashType").value, date: $("cashDate").value, description: $("cashDesc").value.trim(), category: $("cashCategory").value.trim(), amount: +$("cashAmount").value };
-    if (sb) { const { error } = await sb.from("cash_ledger").insert(p); if (error) return toast(error.message); }
-    else { state.cashLedger.unshift({ id: `c-${Date.now()}`, ...p }); saveLocal(); }
-    e.target.reset(); $("cashDate").value = today(); await loadAll(); toast("Transaksi disimpan.");
-  });
-
-  $("adminDashboardView").addEventListener("click", async (e) => {
-    const da = e.target.closest("[data-del-ann]"), dc = e.target.closest("[data-del-cash]");
-    if (da) { if (sb) await sb.from("announcements").delete().eq("id", da.dataset.delAnn); else { state.announcements = state.announcements.filter((x) => x.id !== da.dataset.delAnn); saveLocal(); } await loadAll(); toast("Pengumuman dihapus."); }
-    if (dc) { if (sb) await sb.from("cash_ledger").delete().eq("id", dc.dataset.delCash); else { state.cashLedger = state.cashLedger.filter((x) => x.id !== dc.dataset.delCash); saveLocal(); } await loadAll(); toast("Transaksi dihapus."); }
-  });
-  $("adminDashboardView").addEventListener("change", async (e) => {
-    const sl = e.target.closest("[data-st-ltr]"), sr = e.target.closest("[data-st-rep]");
-    if (sl) { if (sb) await sb.from("letter_requests").update({ status: sl.value }).eq("id", sl.dataset.stLtr); else { const t = state.letterRequests.find((x) => x.id === sl.dataset.stLtr); if (t) t.status = sl.value; saveLocal(); } toast("Status surat diubah."); }
-    if (sr) { if (sb) await sb.from("reports").update({ status: sr.value }).eq("id", sr.dataset.stRep); else { const t = state.reports.find((x) => x.id === sr.dataset.stRep); if (t) t.status = sr.value; saveLocal(); } toast("Status laporan diubah."); }
-  });
-
-  loadAll();
-})();
+  renderAll();
+});

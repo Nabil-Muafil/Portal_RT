@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Panel Admin RT 01 RW 06 - Kelurahan Tunggorono</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+  <div class="app-shell">
+    <!-- Sidebar Admin -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="brand-logo">ADM</div>
+        <div class="brand-text">
+          <h1>Panel Admin RT</h1>
+          <span>RT 01 RW 06 • Tunggorono</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-section-label">Ringkasan</div>
+        <button class="nav-item active" data-page="dashboard">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+          <span>Ringkasan Admin</span>
+        </button>
+
+        <div class="nav-section-label">Pengelolaan RT</div>
+        <button class="nav-item" data-page="keuangan">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+          <span>Kelola Kas & Iuran</span>
+        </button>
+        <button class="nav-item" data-page="pengumuman">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span>Kelola Pengumuman</span>
+        </button>
+        <button class="nav-item" data-page="event">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          <span>Kelola Event Terdekat</span>
+        </button>
+        <button class="nav-item" data-page="ronda">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span>Atur Jadwal Ronda</span>
+        </button>
+        <button class="nav-item" data-page="surat">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          <span>Surat Menyurat</span>
+          <span class="nav-badge" id="badgeSurat">0</span>
+        </button>
+        <button class="nav-item" data-page="warga">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+          <span>Kelola Data Warga</span>
+          <span class="nav-badge" id="badgeWarga">0</span>
+        </button>
+        <button class="nav-item" data-page="laporan">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span>Tindak Lanjut Aduan</span>
+          <span class="nav-badge" id="badgeLaporan">0</span>
+        </button>
+
+        <div class="nav-section-label">Sistem & Akses</div>
+        <button class="nav-item" data-page="admins">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span>Kelola Akun Admin</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <a href="index.html" class="btn-admin-panel" style="text-align:center;">Lihat Portal Warga</a>
+        <button class="btn-reset-demo" id="btnResetDemo">Reset Data Contoh</button>
+        <button class="btn-reset-demo" id="btnLogout" style="border-color:rgba(248,113,113,0.4); color:#fca5a5;">Keluar (Logout)</button>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="main-wrapper">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="menu-toggle" id="menuToggle" aria-label="Buka Menu">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <div class="page-title-group">
+            <h2 id="pageTitle">Ringkasan Admin</h2>
+            <p id="pageSubtitle">Kelola seluruh data operasional RT 01 RW 06 Kelurahan Tunggorono</p>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <span class="wilayah-pill" id="adminSessionBadge">Admin Aktif</span>
+        </div>
+      </header>
+
+      <main class="content-area">
+        <!-- 1. DASHBOARD ADMIN -->
+        <section class="page-section active" id="page-dashboard">
+          <div class="stats-grid" id="adminStats"></div>
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Antrean Surat Perlu Diproses</div>
+                  <div class="card-subtitle">Permohonan warga yang belum selesai</div>
+                </div>
+                <button class="btn btn-outline btn-sm" onclick="navigateTo('surat')">Kelola Surat</button>
+              </div>
+              <div class="card-body">
+                <div class="feed-list" id="adminPendingSurat"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Laporan Warga Terbaru</div>
+                  <div class="card-subtitle">Aduan yang perlu ditindaklanjuti</div>
+                </div>
+                <button class="btn btn-outline btn-sm" onclick="navigateTo('laporan')">Kelola Aduan</button>
+              </div>
+              <div class="card-body">
+                <div class="feed-list" id="adminPendingLaporan"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. KELOLA KAS & IURAN -->
+        <section class="page-section" id="page-keuangan">
+          <div class="stats-grid" id="keuanganStats"></div>
+
+          <div class="tabs">
+            <button class="tab-btn active" data-tab="tab-kas">Kelola Buku Kas RT</button>
+            <button class="tab-btn" data-tab="tab-iuran">Kelola Iuran Bulanan</button>
+          </div>
+
+          <div id="tab-kas" class="tab-panel">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Transaksi Kas RT</div>
+                  <div class="card-subtitle">Catat pemasukan atau pengeluaran uang kas RT</div>
+                </div>
+                <button class="btn btn-primary" id="btnTambahKas">+ Catat Transaksi</button>
+              </div>
+              <div class="card-body">
+                <div class="toolbar">
+                  <div class="filter-group">
+                    <select class="select-control" id="filterJenisKas">
+                      <option value="">Semua Transaksi</option>
+                      <option value="Masuk">Pemasukan</option>
+                      <option value="Keluar">Pengeluaran</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Tanggal</th>
+                        <th>Keterangan</th>
+                        <th>Kategori</th>
+                        <th>Jenis</th>
+                        <th>Nominal</th>
+                        <th>Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody id="tbodyKas"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="tab-iuran" class="tab-panel" style="display:none;">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Checklist Iuran Warga Per KK (Rp 30.000 / Bulan)</div>
+                  <div class="card-subtitle">Menandai lunas akan otomatis mencatat pemasukan ke buku kas</div>
+                </div>
+                <select class="select-control" id="selectBulanIuran"></select>
+              </div>
+              <div class="card-body">
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>No. KK</th>
+                        <th>Kepala Keluarga</th>
+                        <th>Alamat / Rumah</th>
+                        <th>Status</th>
+                        <th>Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody id="tbodyIuran"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. KELOLA PENGUMUMAN -->
+        <section class="page-section" id="page-pengumuman">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Kelola Pengumuman Warga</div>
+                <div class="card-subtitle">Publikasikan informasi resmi ke Portal Warga</div>
+              </div>
+              <button class="btn btn-primary" id="btnTambahPengumuman">+ Buat Pengumuman</button>
+            </div>
+            <div class="card-body">
+              <div class="feed-list" id="listPengumuman"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3B. KELOLA EVENT TERDEKAT -->
+        <section class="page-section" id="page-event">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Kelola Event Terdekat</div>
+                <div class="card-subtitle">Atur agenda acara terdekat untuk tampil di beranda warga</div>
+              </div>
+              <button class="btn btn-primary" id="btnTambahEvent">+ Tambah Event</button>
+            </div>
+            <div class="card-body">
+              <div class="feed-list" id="listEvents"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. ATUR JADWAL RONDA -->
+        <section class="page-section" id="page-ronda">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Pengaturan Jadwal Ronda Malam / Siskamling</div>
+                <div class="card-subtitle">Klik Edit pada hari tertentu untuk memperbarui daftar petugas ronda</div>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="ronda-grid" id="gridRonda"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. SURAT MENYURAT -->
+        <section class="page-section" id="page-surat">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Kelola Surat Menyurat RT 01 RW 06</div>
+                <div class="card-subtitle">Proses pengajuan warga, ubah status, cetak, atau buat surat baru</div>
+              </div>
+              <button class="btn btn-primary" id="btnTambahSurat">+ Buat Surat</button>
+            </div>
+            <div class="card-body">
+              <div class="toolbar">
+                <div class="filter-group">
+                  <select class="select-control" id="filterStatusSurat">
+                    <option value="">Semua Status</option>
+                    <option value="Menunggu">Menunggu</option>
+                    <option value="Diproses">Diproses</option>
+                    <option value="Selesai">Selesai</option>
+                  </select>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>No. Surat & Tanggal</th>
+                      <th>Pemohon</th>
+                      <th>Jenis Surat</th>
+                      <th>Keperluan</th>
+                      <th>Status</th>
+                      <th>Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbodySurat"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. KELOLA DATA WARGA -->
+        <section class="page-section" id="page-warga">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Database Warga & Kartu Keluarga</div>
+                <div class="card-subtitle">Tambah, ubah, hapus, atau ekspor data lengkap penduduk RT 01 RW 06</div>
+              </div>
+              <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                <button class="btn btn-outline" id="btnExportWarga">Ekspor CSV</button>
+                <button class="btn btn-primary" id="btnTambahWarga">+ Tambah Warga</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="toolbar">
+                <div class="filter-group">
+                  <input type="text" class="input-control search-input" id="searchWarga" placeholder="Cari nama, NIK, No. KK, atau alamat..." />
+                  <select class="select-control" id="filterStatusWarga">
+                    <option value="">Semua Status</option>
+                    <option value="Tetap">Tetap</option>
+                    <option value="Kontrak">Kontrak</option>
+                  </select>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Nama & NIK</th>
+                      <th>No. KK & Hubungan</th>
+                      <th>L/P</th>
+                      <th>Alamat / Blok</th>
+                      <th>Status</th>
+                      <th>No. HP</th>
+                      <th>Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbodyWarga"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 7. TINDAK LANJUT ADUAN -->
+        <section class="page-section" id="page-laporan">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Kelola Aspirasi & Aduan Warga</div>
+                <div class="card-subtitle">Perbarui status penanganan laporan dari warga</div>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="feed-list" id="listLaporan"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 8. KELOLA AKUN ADMIN -->
+        <section class="page-section" id="page-admins">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Kelola Akun Admin RT</div>
+                <div class="card-subtitle">Hanya Admin yang dapat mendaftarkan akun Admin baru untuk mengelola website</div>
+              </div>
+              <button class="btn btn-primary" id="btnTambahAdmin">+ Daftarkan Admin Baru</button>
+            </div>
+            <div class="card-body">
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Nama Lengkap</th>
+                      <th>Username</th>
+                      <th>Jabatan</th>
+                      <th>Tanggal Dibuat</th>
+                      <th>Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbodyAdmins"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- MODAL WARGA -->
+  <div class="modal-backdrop" id="modalWarga">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modalWargaTitle">Tambah Data Warga</h3>
+        <button class="modal-close" data-close="modalWarga">&times;</button>
+      </div>
+      <form id="formWarga">
+        <div class="modal-body">
+          <input type="hidden" id="wargaId" />
+          <div class="form-grid">
+            <div class="form-group full">
+              <label for="wargaNama">Nama Lengkap *</label>
+              <input type="text" id="wargaNama" class="input-control" required />
+            </div>
+            <div class="form-group">
+              <label for="wargaNik">NIK (16 Digit) *</label>
+              <input type="text" id="wargaNik" class="input-control" maxlength="16" required />
+            </div>
+            <div class="form-group">
+              <label for="wargaKk">Nomor KK *</label>
+              <input type="text" id="wargaKk" class="input-control" maxlength="16" required />
+            </div>
+            <div class="form-group">
+              <label for="wargaHubungan">Hubungan Keluarga</label>
+              <select id="wargaHubungan" class="select-control">
+                <option value="Kepala Keluarga">Kepala Keluarga</option>
+                <option value="Istri">Istri</option>
+                <option value="Anak">Anak</option>
+                <option value="Lainnya">Lainnya</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="wargaGender">Jenis Kelamin</label>
+              <select id="wargaGender" class="select-control">
+                <option value="Laki-laki">Laki-laki</option>
+                <option value="Perempuan">Perempuan</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="wargaStatus">Status Tinggal</label>
+              <select id="wargaStatus" class="select-control">
+                <option value="Tetap">Tetap</option>
+                <option value="Kontrak">Kontrak</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="wargaHp">No. HP / WhatsApp</label>
+              <input type="text" id="wargaHp" class="input-control" placeholder="08xxxxxxxxxx" />
+            </div>
+            <div class="form-group full">
+              <label for="wargaAlamat">Alamat / Blok Rumah *</label>
+              <input type="text" id="wargaAlamat" class="input-control" required />
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close="modalWarga">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Data</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL KAS -->
+  <div class="modal-backdrop" id="modalKas">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Catat Transaksi Kas RT</h3>
+        <button class="modal-close" data-close="modalKas">&times;</button>
+      </div>
+      <form id="formKas">
+        <div class="modal-body">
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="kasTanggal">Tanggal *</label>
+              <input type="date" id="kasTanggal" class="input-control" required />
+            </div>
+            <div class="form-group">
+              <label for="kasJenis">Jenis Transaksi *</label>
+              <select id="kasJenis" class="select-control">
+                <option value="Masuk">Pemasukan</option>
+                <option value="Keluar">Pengeluaran</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="kasKategori">Kategori *</label>
+              <select id="kasKategori" class="select-control">
+                <option value="Iuran Bulanan">Iuran Bulanan</option>
+                <option value="Sumbangan / Donasi">Sumbangan / Donasi</option>
+                <option value="Kebersihan & Sampah">Kebersihan & Sampah</option>
+                <option value="Keamanan / Ronda">Keamanan / Ronda</option>
+                <option value="Perbaikan Fasilitas">Perbaikan Fasilitas</option>
+                <option value="Dana Sosial">Dana Sosial</option>
+                <option value="Operasional RT">Operasional RT</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="kasNominal">Nominal (Rp) *</label>
+              <input type="number" id="kasNominal" class="input-control" min="1000" step="500" required />
+            </div>
+            <div class="form-group full">
+              <label for="kasKeterangan">Keterangan *</label>
+              <input type="text" id="kasKeterangan" class="input-control" required />
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close="modalKas">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Transaksi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL PENGUMUMAN -->
+  <div class="modal-backdrop" id="modalPengumuman">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Buat Pengumuman Warga</h3>
+        <button class="modal-close" data-close="modalPengumuman">&times;</button>
+      </div>
+      <form id="formPengumuman">
+        <div class="modal-body">
+          <div class="form-grid">
+            <div class="form-group full">
+              <label for="pengumumanJudul">Judul Pengumuman *</label>
+              <input type="text" id="pengumumanJudul" class="input-control" required />
+            </div>
+            <div class="form-group">
+              <label for="pengumumanKategori">Kategori</label>
+              <select id="pengumumanKategori" class="select-control">
+                <option value="Kerja Bakti">Kerja Bakti</option>
+                <option value="Rapat RT">Rapat RT</option>
+                <option value="Kesehatan">Kesehatan / Posyandu</option>
+                <option value="Keamanan">Keamanan</option>
+                <option value="Umum">Informasi Umum</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="pengumumanTanggal">Tanggal *</label>
+              <input type="date" id="pengumumanTanggal" class="input-control" required />
+            </div>
+            <div class="form-group full">
+              <label for="pengumumanIsi">Isi Pengumuman *</label>
+              <textarea id="pengumumanIsi" class="textarea-control" rows="4" required></textarea>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close="modalPengumuman">Batal</button>
+          <button type="submit" class="btn btn-primary">Publikasikan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL EVENT TERDEKAT -->
+  <div class="modal-backdrop" id="modalEvent">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Tambah Event Terdekat</h3>
+        <button class="modal-close" data-close="modalEvent">&times;</button>
+      </div>
+      <form id="formEvent">
+        <div class="modal-body">
+          <div class="form-grid">
+            <div class="form-group full">
+              <label for="eventNama">Nama Event / Kegiatan *</label>
+              <input type="text" id="eventNama" class="input-control" required />
+            </div>
+            <div class="form-group">
+              <label for="eventTanggal">Tanggal *</label>
+              <input type="date" id="eventTanggal" class="input-control" required />
+            </div>
+            <div class="form-group">
+              <label for="eventWaktu">Waktu *</label>
+              <input type="text" id="eventWaktu" class="input-control" placeholder="Contoh: 08.00 - 11.00 WIB" required />
+            </div>
+            <div class="form-group full">
+              <label for="eventLokasi">Lokasi *</label>
+              <input type="text" id="eventLokasi" class="input-control" placeholder="Contoh: Balai Pertemuan RT 01 RW 06" required />
+            </div>
+            <div class="form-group full">
+              <label for="eventKeterangan">Keterangan *</label>
+              <textarea id="eventKeterangan" class="textarea-control" rows="3" required></textarea>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close="modalEvent">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Event</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL EDIT RONDA -->
+  <div class="modal-backdrop" id="modalRonda">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modalRondaTitle">Edit Petugas Ronda</h3>
+        <button class="modal-close" data-close="modalRonda">&times;</button>
+      </div>
+      <form id="formRonda">
+        <div class="modal-body">
+          <input type="hidden" id="rondaHari" />
+          <div class="form-group">
+            <label for="rondaPetugas">Daftar Petugas (pisahkan dengan koma) *</label>
+            <textarea id="rondaPetugas" class="textarea-control" rows="3" placeholder="Contoh: Budi Santoso, Slamet Riyadi, Rudi Hartono" required></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close="modalRonda">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Jadwal</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL BUAT SURAT -->
+  <div class="modal-backdrop" id="modalSurat">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Buat Surat Pengantar Baru</h3>
+        <button class="modal-close" data-close="modalSurat">&times;</button>
+      </div>
+      <form id="formSurat">
+        <div class="modal-body">
+          <div class="form-grid">
+            <div class="form-group full">
+              <label for="suratPemohon">Nama Pemohon *</label>
+              <input type="text" id="suratPemohon" class="input-control" required />
+            </div>
+            <div class="form-group">
+              <label for="suratNik">NIK Pemohon *</label>
+              <input type="text" id="suratNik" class="input-control" maxlength="16" required />
+            </div>
+            <div class="form-group">
+              <label for="suratJenis">Jenis Surat *</label>
+              <select id="suratJenis" class="select-control">
+                <option value="Surat Pengantar KTP / KK">Surat Pengantar KTP / KK</option>
+                <option value="Surat Keterangan Domisili">Surat Keterangan Domisili</option>
+                <option value="Surat Keterangan Tidak Mampu">Surat Keterangan Tidak Mampu</option>
+                <option value="Surat Keterangan Usaha">Surat Keterangan Usaha</option>
+                <option value="Surat Pengantar Nikah">Surat Pengantar Nikah</option>
+                <option value="Surat Keterangan Pindah">Surat Keterangan Pindah</option>
+              </select>
+            </div>
+            <div class="form-group full">
+              <label for="suratAlamat">Alamat Pemohon *</label>
+              <input type="text" id="suratAlamat" class="input-control" value="RT 01 RW 06 Kel. Tunggorono" required />
+            </div>
+            <div class="form-group full">
+              <label for="suratKeperluan">Keperluan *</label>
+              <textarea id="suratKeperluan" class="textarea-control" rows="3" required></textarea>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close="modalSurat">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Surat</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL CETAK SURAT -->
+  <div class="modal-backdrop" id="modalCetakSurat">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3>Pratinjau Surat Pengantar RT 01 RW 06</h3>
+        <button class="modal-close" data-close="modalCetakSurat">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="surat-print-area" class="surat-paper"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close="modalCetakSurat">Tutup</button>
+        <button type="button" class="btn btn-primary" onclick="window.print()">Cetak Surat</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DAFTARKAN ADMIN BARU -->
+  <div class="modal-backdrop" id="modalAdmin">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Daftarkan Akun Admin Baru</h3>
+        <button class="modal-close" data-close="modalAdmin">&times;</button>
+      </div>
+      <form id="formAdmin">
+        <div class="modal-body">
+          <div class="form-grid">
+            <div class="form-group full">
+              <label for="adminNama">Nama Lengkap *</label>
+              <input type="text" id="adminNama" class="input-control" required />
+            </div>
+            <div class="form-group">
+              <label for="adminUsername">Username *</label>
+              <input type="text" id="adminUsername" class="input-control" required />
+            </div>
+            <div class="form-group">
+              <label for="adminJabatan">Jabatan *</label>
+              <input type="text" id="adminJabatan" class="input-control" placeholder="Contoh: Sekretaris / Bendahara" required />
+            </div>
+            <div class="form-group full">
+              <label for="adminPassword">Kata Sandi *</label>
+              <input type="password" id="adminPassword" class="input-control" minlength="6" placeholder="Minimal 6 karakter" required />
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close="modalAdmin">Batal</button>
+          <button type="submit" class="btn btn-primary">Daftarkan Admin</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script src="js/store.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>

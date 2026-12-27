@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Login Admin - RT 01 RW 06 Kelurahan Tunggorono</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body class="login-page">
+  <div class="login-card">
+    <div class="login-header">
+      <div class="brand-logo">RT</div>
+      <h1>Login Panel Admin</h1>
+      <p>RT 01 RW 06 • Kelurahan Tunggorono</p>
+    </div>
+
+    <div class="login-body">
+      <div class="login-error" id="loginError">Username atau kata sandi salah.</div>
+
+      <form id="formLogin" style="display:flex; flex-direction:column; gap:1rem;">
+        <div class="form-group">
+          <label for="loginUsername">Username</label>
+          <input type="text" id="loginUsername" class="input-control" placeholder="Masukkan username admin" autocomplete="username" required />
+        </div>
+
+        <div class="form-group">
+          <label for="loginPassword">Kata Sandi</label>
+          <div class="password-wrapper">
+            <input type="password" id="loginPassword" class="input-control" placeholder="Masukkan kata sandi" autocomplete="current-password" required />
+            <button type="button" class="password-toggle" id="toggleLoginPassword" aria-label="Lihat kata sandi">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="width:100%; padding:0.7rem 1rem; margin-top:0.25rem;">
+          Masuk ke Panel Admin
+        </button>
+      </form>
+
+      <div class="login-note">
+        <strong>Info Akses:</strong> Halaman ini khusus pengurus RT. Pendaftaran akun admin baru tidak tersedia secara publik dan hanya dapat didaftarkan oleh Admin yang sudah aktif di dalam Panel Admin.
+      </div>
+
+      <a href="index.html" class="login-footer-link">&larr; Kembali ke Portal Warga</a>
+    </div>
+  </div>
+
+  <script src="js/store.js"></script>
+  <script src="js/login.js"></script>
+</body>
+</html>
