@@ -12,6 +12,7 @@ const ADMIN_META = {
   surat: { title: 'Surat Menyurat', subtitle: 'Proses permohonan surat warga, ubah status, dan cetak surat' },
   warga: { title: 'Kelola Data Warga', subtitle: 'Tambah, edit, hapus, dan ekspor database warga RT 01 RW 06' },
   laporan: { title: 'Tindak Lanjut Aduan', subtitle: 'Kelola aspirasi dan laporan lingkungan dari warga' },
+  inventaris: { title: 'Kelola Data Inventaris', subtitle: 'Catat, ubah, dan pantau kondisi aset barang milik RT 01 RW 06' },
   admins: { title: 'Kelola Akun Admin', subtitle: 'Daftarkan admin baru dan kelola akses pengurus' },
 };
 
@@ -91,17 +92,22 @@ function renderDashboard() {
 
 function renderKeuangan() {
   const { masuk, keluar, saldo } = getSaldoKas(state);
+  const nominalIuran = state.iuranNominal || IURAN_NOMINAL;
   document.getElementById('keuanganStats').innerHTML = `
     <div class="stat-card"><div><div class="stat-label">Saldo Kas Saat Ini</div><div class="stat-value">${formatRupiah(saldo)}</div></div><div class="stat-icon teal">Rp</div></div>
     <div class="stat-card"><div><div class="stat-label">Total Pemasukan</div><div class="stat-value">${formatRupiah(masuk)}</div></div><div class="stat-icon green">+</div></div>
     <div class="stat-card"><div><div class="stat-label">Total Pengeluaran</div><div class="stat-value">${formatRupiah(keluar)}</div></div><div class="stat-icon amber">-</div></div>
-    <div class="stat-card"><div><div class="stat-label">Iuran Wajib / KK</div><div class="stat-value">${formatRupiah(IURAN_NOMINAL)}</div></div><div class="stat-icon blue">/bln</div></div>
+    <div class="stat-card"><div><div class="stat-label">Iuran Wajib / KK</div><div class="stat-value">${formatRupiah(nominalIuran)}</div></div><div class="stat-icon blue">/bln</div></div>
   `;
+  const iuranTitleEl = document.getElementById('iuranTitle');
+  if (iuranTitleEl) {
+    iuranTitleEl.textContent = `Checklist Iuran Warga Per KK (${formatRupiah(nominalIuran)} / Bulan)`;
+  }
 
   const jenisFilter = document.getElementById('filterJenisKas').value;
   const rows = state.kas
     .filter((k) => !jenisFilter || k.jenis === jenisFilter)
-    .sort((a, b) => b.tanggal.localeCompare(a.tanggal));
+    .sort((a, b) => b.tanggal.localeCompare(a.tanggal) || Number(b.id) - Number(a.id));
 
   document.getElementById('tbodyKas').innerHTML = rows.map((k) => `
     <tr>
@@ -141,7 +147,10 @@ function renderIuranChecklist() {
         <td>${escapeHtml(item.alamat)}</td>
         <td>${renderStatusBadge(isPaid ? 'Lunas' : 'Belum Lunas')}</td>
         <td>
-          <button class="btn ${isPaid ? 'btn-outline' : 'btn-primary'} btn-sm" onclick="toggleIuran('${escapeHtml(bulan)}', '${escapeHtml(item.kk)}', '${escapeHtml(item.kepala)}')">
+          <button class="btn ${isPaid ? 'btn-outline' : 'btn-primary'} btn-sm btn-toggle-iuran"
+            data-bulan="${escapeHtml(bulan)}"
+            data-kk="${escapeHtml(item.kk)}"
+            data-kepala="${escapeHtml(item.kepala)}">
             ${isPaid ? 'Batalkan Lunas' : 'Tandai Lunas'}
           </button>
         </td>
@@ -151,21 +160,27 @@ function renderIuranChecklist() {
 }
 
 function renderPengumumanDanEvent() {
-  document.getElementById('listPengumuman').innerHTML = state.pengumuman.map((p) => `
+  const activePengumuman = state.pengumuman.filter((p) => isUpcomingOrToday(p.tanggal));
+  document.getElementById('listPengumuman').innerHTML = activePengumuman.map((p) => `
     <div class="feed-item">
       <div class="feed-item-header">
         <div>
           <span class="feed-item-title">${escapeHtml(p.judul)}</span>
           <span class="badge badge-teal" style="margin-left:0.5rem;">${escapeHtml(p.kategori)}</span>
         </div>
-        <button class="btn btn-danger-outline btn-sm" onclick="deletePengumuman(${p.id})">Hapus</button>
+        <div style="display:flex; gap:0.35rem;">
+          <button class="btn btn-outline btn-sm" onclick="editPengumuman(${p.id})">Edit</button>
+          <button class="btn btn-danger-outline btn-sm" onclick="deletePengumuman(${p.id})">Hapus</button>
+        </div>
       </div>
       <div class="feed-item-meta">Tanggal: ${formatTanggal(p.tanggal)}</div>
       <div style="font-size:0.9rem; color:#334155;">${escapeHtml(p.isi)}</div>
     </div>
-  `).join('') || '<div class="empty-state">Belum ada pengumuman.</div>';
+  `).join('') || '<div class="empty-state">Belum ada pengumuman aktif.</div>';
 
-  const sortedEvents = [...(state.events || [])].sort((a, b) => a.tanggal.localeCompare(b.tanggal));
+  const sortedEvents = [...(state.events || [])]
+    .filter((ev) => isUpcomingOrToday(ev.tanggal))
+    .sort((a, b) => a.tanggal.localeCompare(b.tanggal));
   document.getElementById('listEvents').innerHTML = sortedEvents.map((ev) => `
     <div class="feed-item">
       <div class="feed-item-header">
@@ -173,12 +188,15 @@ function renderPengumumanDanEvent() {
           <span class="feed-item-title">${escapeHtml(ev.nama)}</span>
           <span class="badge badge-info" style="margin-left:0.5rem;">${formatTanggal(ev.tanggal)}</span>
         </div>
-        <button class="btn btn-danger-outline btn-sm" onclick="deleteEvent(${ev.id})">Hapus</button>
+        <div style="display:flex; gap:0.35rem;">
+          <button class="btn btn-outline btn-sm" onclick="editEvent(${ev.id})">Edit</button>
+          <button class="btn btn-danger-outline btn-sm" onclick="deleteEvent(${ev.id})">Hapus</button>
+        </div>
       </div>
       <div class="feed-item-meta">${escapeHtml(ev.waktu)} • ${escapeHtml(ev.lokasi)}</div>
       <div style="font-size:0.9rem; color:#334155;">${escapeHtml(ev.keterangan)}</div>
     </div>
-  `).join('') || '<div class="empty-state">Belum ada event terdekat.</div>';
+  `).join('') || '<div class="empty-state">Belum ada event terdekat aktif.</div>';
 }
 
 function renderRonda() {
@@ -243,7 +261,7 @@ function renderWarga() {
   document.getElementById('tbodyWarga').innerHTML = filtered.map((w) => `
     <tr>
       <td><div style="font-weight:700;">${escapeHtml(w.nama)}</div><div style="font-size:0.78rem; color:var(--text-muted);">NIK: ${escapeHtml(w.nik)}</div></td>
-      <td><div>${escapeHtml(w.kk)}</div><div style="font-size:0.78rem; color:var(--text-muted);">${escapeHtml(w.hubungan)}</div></td>
+      <td><div>${escapeHtml(w.kk)}</div><div style="font-size:0.78rem; color:var(--text-muted);">${escapeHtml(getHubunganLabel(w, state.warga))}</div></td>
       <td>${w.gender === 'Laki-laki' ? 'L' : 'P'}</td>
       <td>${escapeHtml(w.alamat)}</td>
       <td><span class="badge ${w.status === 'Tetap' ? 'badge-teal' : 'badge-warning'}">${escapeHtml(w.status)}</span></td>
@@ -277,6 +295,7 @@ function renderLaporan() {
       </div>
       <div class="feed-item-meta">Pelapor: ${escapeHtml(l.pelapor)} • ${formatTanggal(l.tanggal)}</div>
       <div style="font-size:0.9rem; color:#334155;">${escapeHtml(l.isi)}</div>
+      ${l.foto ? `<div style="margin-top:0.5rem;"><img src="${l.foto}" alt="Foto laporan" style="max-width:240px; max-height:180px; border-radius:8px; border:1px solid var(--border); object-fit:cover;" /></div>` : ''}
     </div>
   `).join('') || '<div class="empty-state">Belum ada laporan warga.</div>';
 }
@@ -301,6 +320,28 @@ function renderAdmins() {
   }).join('');
 }
 
+function renderInventaris() {
+  const items = state.inventaris || [];
+  document.getElementById('tbodyInventaris').innerHTML = items.map((item) => {
+    const badgeClass = item.kondisi === 'Baik' ? 'badge-success' : item.kondisi === 'Rusak Ringan' ? 'badge-warning' : 'badge-danger';
+    return `
+      <tr>
+        <td style="font-weight:700;">${escapeHtml(item.nama)}</td>
+        <td>${escapeHtml(item.jumlah)} Unit</td>
+        <td><span class="badge ${badgeClass}">${escapeHtml(item.kondisi)}</span></td>
+        <td>${escapeHtml(item.lokasi)}</td>
+        <td>${escapeHtml(item.keterangan || '-')}</td>
+        <td>
+          <div style="display:flex; gap:0.35rem;">
+            <button class="btn btn-outline btn-sm" onclick="editInventaris(${item.id})">Edit</button>
+            <button class="btn btn-danger-outline btn-sm" onclick="deleteInventaris(${item.id})">Hapus</button>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('') || '<tr><td colspan="6" class="empty-state">Belum ada data inventaris.</td></tr>';
+}
+
 function renderAll() {
   updateBadges();
   renderDashboard();
@@ -310,54 +351,124 @@ function renderAll() {
   renderSurat();
   renderWarga();
   renderLaporan();
+  renderInventaris();
   renderAdmins();
+}
+
+let pendingDeleteAction = null;
+
+function deleteWithUndo(list, id, label, onAfter) {
+  const idx = list.findIndex((item) => item.id === id);
+  if (idx === -1) return;
+  const item = list[idx];
+  const itemName = item.nama || item.judul || item.keterangan || item.nomor || item.username || '';
+
+  document.getElementById('confirmDeleteTitle').textContent = `Hapus ${label}?`;
+  document.getElementById('confirmDeleteDesc').innerHTML = itemName
+    ? `${escapeHtml(label)} <strong>${escapeHtml(itemName)}</strong> akan dihapus.`
+    : `${escapeHtml(label)} yang dipilih akan dihapus.`;
+
+  pendingDeleteAction = () => {
+    const currentIdx = list.findIndex((x) => x.id === id);
+    if (currentIdx === -1) return;
+    const [removed] = list.splice(currentIdx, 1);
+    onAfter();
+    showUndoToast(`${label} dihapus.`, () => {
+      list.splice(currentIdx, 0, removed);
+      onAfter();
+    });
+  };
+
+  openModal('modalConfirmDelete');
 }
 
 /* --- GLOBAL ACTIONS --- */
 window.deleteKas = function (id) {
-  if (!confirm('Hapus transaksi kas ini?')) return;
-  state.kas = state.kas.filter((k) => k.id !== id);
-  saveState(state);
-  renderAll();
-  showToast('Transaksi kas dihapus.');
+  deleteWithUndo(state.kas, id, 'Transaksi kas', () => {
+    saveState(state);
+    renderAll();
+  });
 };
 
 window.toggleIuran = function (bulan, kk, kepala) {
   if (!state.iuran[bulan]) state.iuran[bulan] = [];
   const idx = state.iuran[bulan].indexOf(kk);
+  const nominalIuran = state.iuranNominal || IURAN_NOMINAL;
+  const kasKeterangan = `Iuran ${bulan} - KK ${kepala}`;
+
   if (idx === -1) {
     state.iuran[bulan].push(kk);
     state.kas.push({
       id: Date.now(),
-      tanggal: new Date().toISOString().slice(0, 10),
-      keterangan: `Iuran ${bulan} - KK ${kepala}`,
+      tanggal: getTodayLocalISO(),
+      keterangan: kasKeterangan,
       kategori: 'Iuran Bulanan',
       jenis: 'Masuk',
-      nominal: IURAN_NOMINAL,
+      nominal: nominalIuran,
     });
     showToast(`Iuran ${kepala} (${bulan}) ditandai lunas & dicatat ke kas.`);
   } else {
     state.iuran[bulan].splice(idx, 1);
-    showToast(`Status lunas ${kepala} (${bulan}) dibatalkan.`);
+    const kasIdx = state.kas.findIndex(
+      (k) => k.jenis === 'Masuk' && k.kategori === 'Iuran Bulanan' && k.keterangan === kasKeterangan
+    );
+    if (kasIdx !== -1) {
+      state.kas.splice(kasIdx, 1);
+    } else {
+      // Jika berasal dari data awal gabungan, catat pengurangan kas
+      state.kas.push({
+        id: Date.now(),
+        tanggal: getTodayLocalISO(),
+        keterangan: `Pembatalan Iuran ${bulan} - KK ${kepala}`,
+        kategori: 'Iuran Bulanan',
+        jenis: 'Keluar',
+        nominal: nominalIuran,
+      });
+    }
+    showToast(`Status lunas ${kepala} (${bulan}) dibatalkan & pemasukan kas dikurangi.`);
   }
   saveState(state);
   renderAll();
 };
 
+window.editPengumuman = function (id) {
+  const p = state.pengumuman.find((item) => item.id === id);
+  if (!p) return;
+  document.getElementById('modalPengumumanTitle').textContent = 'Edit Pengumuman';
+  document.getElementById('pengumumanId').value = p.id;
+  document.getElementById('pengumumanJudul').value = p.judul;
+  document.getElementById('pengumumanKategori').value = p.kategori;
+  document.getElementById('pengumumanTanggal').value = p.tanggal;
+  document.getElementById('pengumumanIsi').value = p.isi;
+  openModal('modalPengumuman');
+};
+
 window.deletePengumuman = function (id) {
-  if (!confirm('Hapus pengumuman ini?')) return;
-  state.pengumuman = state.pengumuman.filter((p) => p.id !== id);
-  saveState(state);
-  renderAll();
-  showToast('Pengumuman dihapus.');
+  deleteWithUndo(state.pengumuman, id, 'Pengumuman', () => {
+    saveState(state);
+    renderAll();
+  });
+};
+
+window.editEvent = function (id) {
+  const ev = (state.events || []).find((item) => item.id === id);
+  if (!ev) return;
+  document.getElementById('modalEventTitle').textContent = 'Edit Event Terdekat';
+  document.getElementById('eventId').value = ev.id;
+  document.getElementById('eventNama').value = ev.nama;
+  document.getElementById('eventTanggal').value = ev.tanggal;
+  document.getElementById('eventWaktu').value = ev.waktu;
+  document.getElementById('eventLokasi').value = ev.lokasi;
+  document.getElementById('eventKeterangan').value = ev.keterangan;
+  openModal('modalEvent');
 };
 
 window.deleteEvent = function (id) {
-  if (!confirm('Hapus event ini?')) return;
-  state.events = (state.events || []).filter((ev) => ev.id !== id);
-  saveState(state);
-  renderAll();
-  showToast('Event dihapus.');
+  if (!state.events) return;
+  deleteWithUndo(state.events, id, 'Event', () => {
+    saveState(state);
+    renderAll();
+  });
 };
 
 window.editRonda = function (hari) {
@@ -380,11 +491,10 @@ window.updateStatusSurat = function (id, status) {
 };
 
 window.deleteSurat = function (id) {
-  if (!confirm('Hapus surat ini?')) return;
-  state.surat = state.surat.filter((s) => s.id !== id);
-  saveState(state);
-  renderAll();
-  showToast('Surat dihapus.');
+  deleteWithUndo(state.surat, id, 'Surat', () => {
+    saveState(state);
+    renderAll();
+  });
 };
 
 window.previewSurat = function (id) {
@@ -437,11 +547,10 @@ window.editWarga = function (id) {
 };
 
 window.deleteWarga = function (id) {
-  if (!confirm('Hapus data warga ini?')) return;
-  state.warga = state.warga.filter((w) => w.id !== id);
-  saveState(state);
-  renderAll();
-  showToast('Data warga dihapus.');
+  deleteWithUndo(state.warga, id, 'Data warga', () => {
+    saveState(state);
+    renderAll();
+  });
 };
 
 window.updateStatusLaporan = function (id, status) {
@@ -455,19 +564,39 @@ window.updateStatusLaporan = function (id, status) {
 };
 
 window.deleteLaporan = function (id) {
-  if (!confirm('Hapus laporan ini?')) return;
-  state.laporan = state.laporan.filter((l) => l.id !== id);
-  saveState(state);
-  renderAll();
-  showToast('Laporan dihapus.');
+  deleteWithUndo(state.laporan, id, 'Laporan', () => {
+    saveState(state);
+    renderAll();
+  });
+};
+
+window.editInventaris = function (id) {
+  const item = (state.inventaris || []).find((x) => x.id === id);
+  if (!item) return;
+  document.getElementById('modalInventarisTitle').textContent = 'Edit Barang Inventaris';
+  document.getElementById('inventarisId').value = item.id;
+  document.getElementById('inventarisNama').value = item.nama;
+  document.getElementById('inventarisJumlah').value = item.jumlah;
+  document.getElementById('inventarisKondisi').value = item.kondisi;
+  document.getElementById('inventarisLokasi').value = item.lokasi;
+  document.getElementById('inventarisKeterangan').value = item.keterangan || '';
+  openModal('modalInventaris');
+};
+
+window.deleteInventaris = function (id) {
+  if (!state.inventaris) return;
+  deleteWithUndo(state.inventaris, id, 'Barang inventaris', () => {
+    saveState(state);
+    renderAll();
+  });
 };
 
 window.deleteAdmin = function (id) {
-  if (!confirm('Hapus akun admin ini?')) return;
-  const admins = getAdmins().filter((a) => a.id !== id);
-  saveAdmins(admins);
-  renderAdmins();
-  showToast('Akun admin dihapus.');
+  const admins = getAdmins();
+  deleteWithUndo(admins, id, 'Akun admin', () => {
+    saveAdmins(admins);
+    renderAdmins();
+  });
 };
 
 /* --- INIT --- */
@@ -493,6 +622,15 @@ document.addEventListener('DOMContentLoaded', () => {
     btn.addEventListener('click', () => closeModal(btn.dataset.close));
   });
 
+  document.getElementById('btnConfirmDelete').addEventListener('click', () => {
+    closeModal('modalConfirmDelete');
+    if (typeof pendingDeleteAction === 'function') {
+      const action = pendingDeleteAction;
+      pendingDeleteAction = null;
+      action();
+    }
+  });
+
   document.querySelectorAll('.tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
@@ -506,11 +644,33 @@ document.addEventListener('DOMContentLoaded', () => {
   // Filters
   document.getElementById('filterJenisKas').addEventListener('change', renderKeuangan);
   document.getElementById('selectBulanIuran').addEventListener('change', renderIuranChecklist);
+  document.getElementById('tbodyIuran').addEventListener('click', (e) => {
+    const btn = e.target.closest('.btn-toggle-iuran');
+    if (!btn) return;
+    toggleIuran(btn.dataset.bulan, btn.dataset.kk, btn.dataset.kepala);
+  });
   document.getElementById('filterStatusSurat').addEventListener('change', renderSurat);
   document.getElementById('searchWarga').addEventListener('input', renderWarga);
   document.getElementById('filterStatusWarga').addEventListener('change', renderWarga);
 
   // Open Modals
+  document.getElementById('btnEditIuranNominal').addEventListener('click', () => {
+    document.getElementById('inputIuranNominal').value = state.iuranNominal || IURAN_NOMINAL;
+    openModal('modalIuranNominal');
+  });
+
+  document.getElementById('formIuranNominal').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const val = Number(document.getElementById('inputIuranNominal').value);
+    if (val >= 1000) {
+      state.iuranNominal = val;
+      saveState(state);
+      closeModal('modalIuranNominal');
+      renderAll();
+      showToast(`Nominal iuran wajib diubah menjadi ${formatRupiah(val)} / bulan.`);
+    }
+  });
+
   document.getElementById('btnTambahKas').addEventListener('click', () => {
     document.getElementById('formKas').reset();
     document.getElementById('kasTanggal').value = new Date().toISOString().slice(0, 10);
@@ -519,13 +679,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('btnTambahPengumuman').addEventListener('click', () => {
     document.getElementById('formPengumuman').reset();
-    document.getElementById('pengumumanTanggal').value = new Date().toISOString().slice(0, 10);
+    document.getElementById('pengumumanId').value = '';
+    document.getElementById('modalPengumumanTitle').textContent = 'Buat Pengumuman Warga';
+    document.getElementById('pengumumanTanggal').value = getTodayLocalISO();
     openModal('modalPengumuman');
   });
 
   document.getElementById('btnTambahEvent').addEventListener('click', () => {
     document.getElementById('formEvent').reset();
-    document.getElementById('eventTanggal').value = new Date().toISOString().slice(0, 10);
+    document.getElementById('eventId').value = '';
+    document.getElementById('modalEventTitle').textContent = 'Tambah Event Terdekat';
+    document.getElementById('eventTanggal').value = getTodayLocalISO();
     openModal('modalEvent');
   });
 
@@ -539,6 +703,51 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('wargaId').value = '';
     document.getElementById('modalWargaTitle').textContent = 'Tambah Data Warga';
     openModal('modalWarga');
+  });
+
+  document.getElementById('btnExportInventaris').addEventListener('click', () => {
+    const headers = ['Nama Barang', 'Jumlah (Unit)', 'Kondisi', 'Lokasi Penyimpanan', 'Keterangan'];
+    const rows = (state.inventaris || []).map((item) => [
+      item.nama,
+      item.jumlah,
+      item.kondisi,
+      item.lokasi,
+      item.keterangan || '-',
+    ]);
+    downloadExcel('data-inventaris-rt01-rw06-tunggorono.xlsx', 'Data Inventaris', headers, rows);
+    showToast('File Excel (.xlsx) data inventaris berhasil diunduh.');
+  });
+
+  document.getElementById('btnTambahInventaris').addEventListener('click', () => {
+    document.getElementById('formInventaris').reset();
+    document.getElementById('inventarisId').value = '';
+    document.getElementById('modalInventarisTitle').textContent = 'Tambah Barang Inventaris';
+    openModal('modalInventaris');
+  });
+
+  document.getElementById('formInventaris').addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!state.inventaris) state.inventaris = [];
+    const idVal = document.getElementById('inventarisId').value;
+    const payload = {
+      id: idVal ? Number(idVal) : Date.now(),
+      nama: document.getElementById('inventarisNama').value.trim(),
+      jumlah: Number(document.getElementById('inventarisJumlah').value),
+      kondisi: document.getElementById('inventarisKondisi').value,
+      lokasi: document.getElementById('inventarisLokasi').value.trim(),
+      keterangan: document.getElementById('inventarisKeterangan').value.trim(),
+    };
+    if (idVal) {
+      const idx = state.inventaris.findIndex((x) => x.id === Number(idVal));
+      if (idx !== -1) state.inventaris[idx] = payload;
+      showToast('Data inventaris berhasil diperbarui.');
+    } else {
+      state.inventaris.unshift(payload);
+      showToast('Barang inventaris baru berhasil ditambahkan.');
+    }
+    saveState(state);
+    closeModal('modalInventaris');
+    renderAll();
   });
 
   document.getElementById('btnTambahAdmin').addEventListener('click', () => {
@@ -565,34 +774,50 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('formPengumuman').addEventListener('submit', (e) => {
     e.preventDefault();
-    state.pengumuman.unshift({
-      id: Date.now(),
+    const idVal = document.getElementById('pengumumanId').value;
+    const payload = {
+      id: idVal ? Number(idVal) : Date.now(),
       judul: document.getElementById('pengumumanJudul').value.trim(),
       kategori: document.getElementById('pengumumanKategori').value,
       tanggal: document.getElementById('pengumumanTanggal').value,
       isi: document.getElementById('pengumumanIsi').value.trim(),
-    });
+    };
+    if (idVal) {
+      const idx = state.pengumuman.findIndex((p) => p.id === Number(idVal));
+      if (idx !== -1) state.pengumuman[idx] = payload;
+      showToast('Pengumuman berhasil diperbarui.');
+    } else {
+      state.pengumuman.unshift(payload);
+      showToast('Pengumuman berhasil dipublikasikan.');
+    }
     saveState(state);
     closeModal('modalPengumuman');
     renderAll();
-    showToast('Pengumuman berhasil dipublikasikan.');
   });
 
   document.getElementById('formEvent').addEventListener('submit', (e) => {
     e.preventDefault();
     if (!state.events) state.events = [];
-    state.events.push({
-      id: Date.now(),
+    const idVal = document.getElementById('eventId').value;
+    const payload = {
+      id: idVal ? Number(idVal) : Date.now(),
       nama: document.getElementById('eventNama').value.trim(),
       tanggal: document.getElementById('eventTanggal').value,
       waktu: document.getElementById('eventWaktu').value.trim(),
       lokasi: document.getElementById('eventLokasi').value.trim(),
       keterangan: document.getElementById('eventKeterangan').value.trim(),
-    });
+    };
+    if (idVal) {
+      const idx = state.events.findIndex((ev) => ev.id === Number(idVal));
+      if (idx !== -1) state.events[idx] = payload;
+      showToast('Event terdekat berhasil diperbarui.');
+    } else {
+      state.events.push(payload);
+      showToast('Event terdekat berhasil ditambahkan.');
+    }
     saveState(state);
     closeModal('modalEvent');
     renderAll();
-    showToast('Event terdekat berhasil ditambahkan.');
   });
 
   document.getElementById('formRonda').addEventListener('submit', (e) => {
@@ -683,20 +908,19 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   document.getElementById('btnExportWarga').addEventListener('click', () => {
-    const headers = ['Nama', 'NIK', 'No_KK', 'Hubungan', 'Gender', 'Status_Tinggal', 'No_HP', 'Alamat'];
-    const csvRows = [
-      headers.join(','),
-      ...state.warga.map((w) => [w.nama, w.nik, w.kk, w.hubungan, w.gender, w.status, w.hp, w.alamat]
-        .map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')),
-    ];
-    const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'data-warga-rt01-rw06-tunggorono.csv';
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast('File CSV data warga diunduh.');
+    const headers = ['Nama Lengkap', 'NIK', 'No. KK', 'Hubungan Keluarga', 'Jenis Kelamin', 'Status Tinggal', 'No. HP', 'Alamat'];
+    const rows = state.warga.map((w) => [w.nama, w.nik, w.kk, w.hubungan, w.gender, w.status, w.hp || '-', w.alamat]);
+    downloadExcel('data-warga-rt01-rw06-tunggorono.xlsx', 'Data Warga', headers, rows);
+    showToast('File Excel (.xlsx) data warga berhasil diunduh.');
+  });
+
+  document.getElementById('btnExportKas').addEventListener('click', () => {
+    const headers = ['Tanggal', 'Keterangan', 'Kategori', 'Jenis', 'Nominal (Rp)'];
+    const rows = [...state.kas]
+      .sort((a, b) => b.tanggal.localeCompare(a.tanggal) || Number(b.id) - Number(a.id))
+      .map((k) => [k.tanggal, k.keterangan, k.kategori, k.jenis === 'Masuk' ? 'Pemasukan' : 'Pengeluaran', k.nominal]);
+    downloadExcel('laporan-kas-rt01-rw06-tunggorono.xlsx', 'Buku Kas RT', headers, rows);
+    showToast('File Excel (.xlsx) laporan kas berhasil diunduh.');
   });
 
   document.getElementById('btnResetDemo').addEventListener('click', () => {

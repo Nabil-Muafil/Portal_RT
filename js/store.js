@@ -1,6 +1,7 @@
 const STORAGE_KEY = 'rt01_rw06_tunggorono_v1';
 const ADMINS_KEY = 'rt01_rw06_admins_v1';
 const SESSION_KEY = 'rt01_rw06_session_v1';
+const MY_SURAT_KEY = 'rt01_rw06_my_surat_ids_v1';
 const IURAN_NOMINAL = 30000;
 
 const BULAN_LIST = [
@@ -11,6 +12,7 @@ const BULAN_LIST = [
 
 function getDefaultData() {
   return {
+    iuranNominal: IURAN_NOMINAL,
     warga: [
       { id: 1, nama: 'Budi Santoso', nik: '3517091204780001', kk: '3517090101100001', hubungan: 'Kepala Keluarga', gender: 'Laki-laki', status: 'Tetap', hp: '081234567801', alamat: 'Jl. Tunggorono Indah Blok A No. 01' },
       { id: 2, nama: 'Siti Aminah', nik: '3517095508820002', kk: '3517090101100001', hubungan: 'Istri', gender: 'Perempuan', status: 'Tetap', hp: '081234567802', alamat: 'Jl. Tunggorono Indah Blok A No. 01' },
@@ -76,6 +78,13 @@ function getDefaultData() {
       { nama: 'Puskesmas / Ambulans', nomor: '119 / (0321) 862345', ket: 'Pertolongan medis darurat' },
       { nama: 'PLN Gangguan Listrik', nomor: '123', ket: 'Laporan pemadaman atau kabel putus' },
     ],
+    inventaris: [
+      { id: 1, nama: 'Tenda Terop Hajatan (4x6m)', jumlah: 2, kondisi: 'Baik', lokasi: 'Gudang Pos Kamling', keterangan: 'Tersedia terpal dan rangka besi lengkap' },
+      { id: 2, nama: 'Kursi Plastik Warga', jumlah: 60, kondisi: 'Baik', lokasi: 'Gudang Pos Kamling', keterangan: 'Dipinjamkan gratis untuk acara warga RT 01' },
+      { id: 3, nama: 'Sound System & Mic Wireless', jumlah: 1, kondisi: 'Baik', lokasi: 'Rumah Ketua RT', keterangan: 'Untuk rapat RT, pengajian, dan kerja bakti' },
+      { id: 4, nama: 'Gerobak Sampah Lingkungan', jumlah: 2, kondisi: 'Rusak Ringan', lokasi: 'Pos Kebersihan Blok B', keterangan: 'Satu unit perlu penggantian ban dalam' },
+      { id: 5, nama: 'Peralatan Kerja Bakti (Cangkul & Sabit)', jumlah: 10, kondisi: 'Baik', lokasi: 'Gudang Pos Kamling', keterangan: 'Inventaris rutin kegiatan bersih lingkungan' },
+    ],
   };
 }
 
@@ -99,6 +108,8 @@ function loadState() {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (!parsed.events) parsed.events = getDefaultData().events;
+      if (!parsed.iuranNominal) parsed.iuranNominal = IURAN_NOMINAL;
+      if (!parsed.inventaris) parsed.inventaris = getDefaultData().inventaris;
       return parsed;
     }
   } catch (e) {
@@ -155,6 +166,24 @@ function clearSession() {
   localStorage.removeItem(SESSION_KEY);
 }
 
+function getMySuratIds() {
+  try {
+    const raw = localStorage.getItem(MY_SURAT_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function addMySuratId(id) {
+  const ids = getMySuratIds();
+  if (!ids.includes(id)) {
+    ids.push(id);
+    localStorage.setItem(MY_SURAT_KEY, JSON.stringify(ids));
+  }
+}
+
 function escapeHtml(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;')
@@ -175,6 +204,19 @@ function formatTanggal(iso) {
   return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
+function getTodayLocalISO() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function isUpcomingOrToday(dateStr) {
+  if (!dateStr) return false;
+  return dateStr >= getTodayLocalISO();
+}
+
 function showToast(msg) {
   const container = document.getElementById('toastContainer');
   if (!container) return;
@@ -183,6 +225,64 @@ function showToast(msg) {
   el.textContent = msg;
   container.appendChild(el);
   setTimeout(() => el.remove(), 3000);
+}
+
+function showUndoToast(msg, onUndo) {
+  const container = document.getElementById('toastContainer');
+  if (!container) return;
+  const el = document.createElement('div');
+  el.className = 'toast';
+
+  const text = document.createElement('span');
+  text.textContent = msg;
+
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'toast-undo-btn';
+  btn.textContent = 'Undo (5d)';
+
+  let undone = false;
+  const timer = setTimeout(() => {
+    if (!undone) el.remove();
+  }, 5000);
+
+  btn.addEventListener('click', () => {
+    if (undone) return;
+    undone = true;
+    clearTimeout(timer);
+    el.remove();
+    onUndo();
+    showToast('Data berhasil dikembalikan.');
+  });
+
+  el.appendChild(text);
+  el.appendChild(btn);
+  container.appendChild(el);
+}
+
+function downloadExcel(filename, sheetName, headers, rows) {
+  if (typeof XLSX === 'undefined') {
+    alert('Library Excel belum termuat. Pastikan koneksi internet aktif.');
+    return;
+  }
+  const worksheetData = [headers, ...rows.map((r) => r.map((c) => (c == null ? '' : String(c))))];
+  const ws = XLSX.utils.aoa_to_sheet(worksheetData);
+
+  // Atur lebar kolom otomatis agar semua tulisan terbaca rapi
+  ws['!cols'] = headers.map((header, colIdx) => {
+    const maxLen = worksheetData.reduce((max, row) => {
+      const val = row[colIdx] ? String(row[colIdx]) : '';
+      return Math.max(max, val.length);
+    }, String(header).length);
+    return { wch: Math.max(12, maxLen + 4) };
+  });
+
+  // Beri tinggi baris header sedikit lebih lega
+  ws['!rows'] = [{ hpt: 22 }];
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, sheetName.slice(0, 31));
+  XLSX.writeFile(wb, filename);
 }
 
 function openModal(id) {
@@ -205,6 +305,16 @@ function getUniqueKKList(state) {
     }
   });
   return Array.from(map.values());
+}
+
+function getHubunganLabel(warga, allWarga) {
+  if (warga.hubungan === 'Anak') {
+    const kepala = (allWarga || []).find(
+      (w) => w.kk === warga.kk && w.hubungan === 'Kepala Keluarga'
+    );
+    return kepala ? `Anak dari ${kepala.nama}` : 'Anak';
+  }
+  return warga.hubungan;
 }
 
 function getSaldoKas(state) {

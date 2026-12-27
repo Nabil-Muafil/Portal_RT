@@ -35,6 +35,10 @@ const PAGE_META = {
     title: 'Pengurus & Kontak Darurat',
     subtitle: 'Struktur organisasi RT 01 RW 06 dan nomor layanan penting',
   },
+  inventaris: {
+    title: 'Data Inventaris RT',
+    subtitle: 'Daftar aset dan perlengkapan milik bersama warga RT 01 RW 06',
+  },
 };
 
 let state = loadState();
@@ -59,7 +63,8 @@ function navigateTo(page) {
 
 function updateBadges() {
   document.getElementById('badgeWarga').textContent = state.warga.length;
-  const pendingSurat = state.surat.filter((s) => s.status !== 'Selesai').length;
+  const myIds = getMySuratIds();
+  const pendingSurat = state.surat.filter((s) => myIds.includes(s.id) && s.status !== 'Selesai').length;
   document.getElementById('badgeSurat').textContent = pendingSurat;
   const openLaporan = state.laporan.filter((l) => l.status !== 'Selesai').length;
   document.getElementById('badgeLaporan').textContent = openLaporan;
@@ -117,28 +122,23 @@ function renderDashboard() {
     </div>
   `;
 
-  // Pengumuman
-  document.getElementById('dashboardPengumuman').innerHTML = state.pengumuman.slice(0, 3).map((p) => `
-    <div class="feed-item">
-      <div class="feed-item-header">
-        <span class="feed-item-title">${escapeHtml(p.judul)}</span>
-        <span class="badge badge-teal">${escapeHtml(p.kategori)}</span>
-      </div>
-      <div class="feed-item-meta">${formatTanggal(p.tanggal)}</div>
-      <div style="font-size:0.86rem; color:#334155;">${escapeHtml(p.isi)}</div>
+  // Pengumuman (simple: judul saja + tombol Lihat Pengumuman)
+  const activePengumuman = state.pengumuman.filter((p) => isUpcomingOrToday(p.tanggal));
+  document.getElementById('dashboardPengumuman').innerHTML = activePengumuman.slice(0, 3).map((p) => `
+    <div class="feed-item" style="flex-direction:row; align-items:center; justify-content:space-between; gap:0.75rem;">
+      <span class="feed-item-title">${escapeHtml(p.judul)}</span>
+      <button class="btn btn-outline btn-sm" onclick="showDetailPengumuman(${p.id})">Lihat Pengumuman</button>
     </div>
-  `).join('') || '<div class="empty-state">Belum ada pengumuman.</div>';
+  `).join('') || '<div class="empty-state">Belum ada pengumuman aktif.</div>';
 
-  // Event Terdekat
-  const sortedEvents = [...(state.events || [])].sort((a, b) => a.tanggal.localeCompare(b.tanggal));
+  // Event Terdekat (simple: judul saja + tombol Lihat Event)
+  const sortedEvents = [...(state.events || [])]
+    .filter((ev) => isUpcomingOrToday(ev.tanggal))
+    .sort((a, b) => a.tanggal.localeCompare(b.tanggal));
   document.getElementById('dashboardEvents').innerHTML = sortedEvents.slice(0, 3).map((ev) => `
-    <div class="feed-item">
-      <div class="feed-item-header">
-        <span class="feed-item-title">${escapeHtml(ev.nama)}</span>
-        <span class="badge badge-info">${formatTanggal(ev.tanggal)}</span>
-      </div>
-      <div class="feed-item-meta">${escapeHtml(ev.waktu)} • ${escapeHtml(ev.lokasi)}</div>
-      <div style="font-size:0.85rem; color:#334155;">${escapeHtml(ev.keterangan)}</div>
+    <div class="feed-item" style="flex-direction:row; align-items:center; justify-content:space-between; gap:0.75rem;">
+      <span class="feed-item-title">${escapeHtml(ev.nama)}</span>
+      <button class="btn btn-outline btn-sm" onclick="showDetailEvent(${ev.id})">Lihat Event</button>
     </div>
   `).join('') || '<div class="empty-state">Belum ada event terdekat.</div>';
 
@@ -254,7 +254,7 @@ window.showAnggotaKeluarga = function (kk) {
             <tr>
               <td style="font-weight:700;">${escapeHtml(a.nama)}</td>
               <td><code>${escapeHtml(a.nik)}</code></td>
-              <td>${escapeHtml(a.hubungan)}</td>
+              <td>${escapeHtml(getHubunganLabel(a, state.warga))}</td>
               <td>${a.gender === 'Laki-laki' ? 'L' : 'P'}</td>
               <td><span class="badge ${a.status === 'Tetap' ? 'badge-teal' : 'badge-warning'}">${escapeHtml(a.status)}</span></td>
             </tr>
@@ -268,6 +268,7 @@ window.showAnggotaKeluarga = function (kk) {
 
 function renderKeuangan() {
   const { masuk, keluar, saldo } = getSaldoKas(state);
+  const nominalIuran = state.iuranNominal || IURAN_NOMINAL;
   document.getElementById('keuanganStats').innerHTML = `
     <div class="stat-card">
       <div><div class="stat-label">Saldo Kas Saat Ini</div><div class="stat-value">${formatRupiah(saldo)}</div></div>
@@ -282,7 +283,7 @@ function renderKeuangan() {
       <div class="stat-icon amber">-</div>
     </div>
     <div class="stat-card">
-      <div><div class="stat-label">Iuran Wajib / KK</div><div class="stat-value">${formatRupiah(IURAN_NOMINAL)}</div></div>
+      <div><div class="stat-label">Iuran Wajib / KK</div><div class="stat-value">${formatRupiah(nominalIuran)}</div></div>
       <div class="stat-icon blue">/bln</div>
     </div>
   `;
@@ -290,7 +291,7 @@ function renderKeuangan() {
   const jenisFilter = document.getElementById('filterJenisKas').value;
   const rows = state.kas
     .filter((k) => !jenisFilter || k.jenis === jenisFilter)
-    .sort((a, b) => b.tanggal.localeCompare(a.tanggal));
+    .sort((a, b) => b.tanggal.localeCompare(a.tanggal) || Number(b.id) - Number(a.id));
 
   document.getElementById('tbodyKas').innerHTML = rows.map((k) => `
     <tr>
@@ -336,7 +337,10 @@ function renderIuranChecklist() {
 
 function renderSurat() {
   const statusFilter = document.getElementById('filterStatusSurat').value;
-  const rows = state.surat.filter((s) => !statusFilter || s.status === statusFilter);
+  const myIds = getMySuratIds();
+  const rows = state.surat.filter(
+    (s) => myIds.includes(s.id) && (!statusFilter || s.status === statusFilter)
+  );
 
   document.getElementById('tbodySurat').innerHTML = rows.map((s) => `
     <tr>
@@ -354,11 +358,12 @@ function renderSurat() {
           : '<span style="font-size:0.78rem; color:var(--text-muted);">Menunggu Admin</span>'}
       </td>
     </tr>
-  `).join('') || '<tr><td colspan="6" class="empty-state">Belum ada pengajuan surat.</td></tr>';
+  `).join('') || '<tr><td colspan="6" class="empty-state">Belum ada riwayat pengajuan surat dari perangkat ini.</td></tr>';
 }
 
 function renderKegiatan() {
-  document.getElementById('listPengumuman').innerHTML = state.pengumuman.map((p) => `
+  const activePengumuman = state.pengumuman.filter((p) => isUpcomingOrToday(p.tanggal));
+  document.getElementById('listPengumuman').innerHTML = activePengumuman.map((p) => `
     <div class="feed-item">
       <div class="feed-item-header">
         <span class="feed-item-title">${escapeHtml(p.judul)}</span>
@@ -367,9 +372,11 @@ function renderKegiatan() {
       <div class="feed-item-meta">Jadwal: ${formatTanggal(p.tanggal)}</div>
       <div style="font-size:0.9rem; color:#334155;">${escapeHtml(p.isi)}</div>
     </div>
-  `).join('') || '<div class="empty-state">Belum ada pengumuman.</div>';
+  `).join('') || '<div class="empty-state">Belum ada pengumuman aktif.</div>';
 
-  const sortedEvents = [...(state.events || [])].sort((a, b) => a.tanggal.localeCompare(b.tanggal));
+  const sortedEvents = [...(state.events || [])]
+    .filter((ev) => isUpcomingOrToday(ev.tanggal))
+    .sort((a, b) => a.tanggal.localeCompare(b.tanggal));
   document.getElementById('listEvents').innerHTML = sortedEvents.map((ev) => `
     <div class="feed-item">
       <div class="feed-item-header">
@@ -408,6 +415,7 @@ function renderLaporan() {
       </div>
       <div class="feed-item-meta">Pelapor: ${escapeHtml(l.pelapor)} • ${formatTanggal(l.tanggal)}</div>
       <div style="font-size:0.9rem; color:#334155;">${escapeHtml(l.isi)}</div>
+      ${l.foto ? `<div style="margin-top:0.5rem;"><img src="${l.foto}" alt="Foto laporan" style="max-width:240px; max-height:180px; border-radius:8px; border:1px solid var(--border); object-fit:cover;" /></div>` : ''}
     </div>
   `).join('') || '<div class="empty-state">Belum ada laporan warga.</div>';
 }
@@ -437,6 +445,22 @@ function renderPengurus() {
   `).join('');
 }
 
+function renderInventaris() {
+  const items = state.inventaris || [];
+  document.getElementById('tbodyInventaris').innerHTML = items.map((item) => {
+    const badgeClass = item.kondisi === 'Baik' ? 'badge-success' : item.kondisi === 'Rusak Ringan' ? 'badge-warning' : 'badge-danger';
+    return `
+      <tr>
+        <td style="font-weight:700;">${escapeHtml(item.nama)}</td>
+        <td>${escapeHtml(item.jumlah)} Unit</td>
+        <td><span class="badge ${badgeClass}">${escapeHtml(item.kondisi)}</span></td>
+        <td>${escapeHtml(item.lokasi)}</td>
+        <td>${escapeHtml(item.keterangan || '-')}</td>
+      </tr>
+    `;
+  }).join('') || '<tr><td colspan="5" class="empty-state">Belum ada data inventaris.</td></tr>';
+}
+
 function renderAll() {
   state = loadState();
   updateBadges();
@@ -447,7 +471,45 @@ function renderAll() {
   renderKegiatan();
   renderLaporan();
   renderPengurus();
+  renderInventaris();
 }
+
+window.showDetailPengumuman = function (id) {
+  const p = state.pengumuman.find((item) => item.id === id);
+  if (!p) return;
+  document.getElementById('modalDetailTitle').textContent = 'Detail Pengumuman';
+  document.getElementById('modalDetailBody').innerHTML = `
+    <div style="display:flex; flex-direction:column; gap:0.75rem;">
+      <div>
+        <span class="badge badge-teal">${escapeHtml(p.kategori)}</span>
+        <span style="font-size:0.82rem; color:var(--text-muted); margin-left:0.5rem;">${formatTanggal(p.tanggal)}</span>
+      </div>
+      <h4 style="font-size:1.05rem; font-weight:700;">${escapeHtml(p.judul)}</h4>
+      <p style="font-size:0.92rem; color:#334155; line-height:1.6;">${escapeHtml(p.isi)}</p>
+    </div>
+  `;
+  openModal('modalDetailInfo');
+};
+
+window.showDetailEvent = function (id) {
+  const ev = (state.events || []).find((item) => item.id === id);
+  if (!ev) return;
+  document.getElementById('modalDetailTitle').textContent = 'Detail Event Terdekat';
+  document.getElementById('modalDetailBody').innerHTML = `
+    <div style="display:flex; flex-direction:column; gap:0.75rem;">
+      <div>
+        <span class="badge badge-info">${formatTanggal(ev.tanggal)}</span>
+      </div>
+      <h4 style="font-size:1.05rem; font-weight:700;">${escapeHtml(ev.nama)}</h4>
+      <div style="font-size:0.86rem; color:var(--text-muted);">
+        <div><strong>Waktu:</strong> ${escapeHtml(ev.waktu)}</div>
+        <div><strong>Lokasi:</strong> ${escapeHtml(ev.lokasi)}</div>
+      </div>
+      <p style="font-size:0.92rem; color:#334155; line-height:1.6;">${escapeHtml(ev.keterangan)}</p>
+    </div>
+  `;
+  openModal('modalDetailInfo');
+};
 
 window.previewSurat = function (id) {
   const s = state.surat.find((item) => item.id === id);
@@ -531,14 +593,32 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('btnTambahLaporan').addEventListener('click', () => {
     document.getElementById('formLaporan').reset();
+    document.getElementById('laporanFotoPreview').style.display = 'none';
+    document.getElementById('laporanFotoImg').src = '';
     openModal('modalLaporan');
   });
 
+  let pendingLaporanFoto = '';
+  function handleLaporanFile(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      pendingLaporanFoto = ev.target.result;
+      document.getElementById('laporanFotoImg').src = pendingLaporanFoto;
+      document.getElementById('laporanFotoPreview').style.display = 'block';
+    };
+    reader.readAsDataURL(file);
+  }
+  document.getElementById('laporanFotoKamera').addEventListener('change', handleLaporanFile);
+  document.getElementById('laporanFotoGaleri').addEventListener('change', handleLaporanFile);
+
   document.getElementById('formSurat').addEventListener('submit', (e) => {
     e.preventDefault();
+    const newId = Date.now();
     const nextNum = String(state.surat.length + 14).padStart(3, '0');
     state.surat.unshift({
-      id: Date.now(),
+      id: newId,
       nomor: `${nextNum}/RT01-RW06/XII/2026`,
       tanggal: new Date().toISOString().slice(0, 10),
       pemohon: document.getElementById('suratPemohon').value.trim(),
@@ -548,6 +628,7 @@ document.addEventListener('DOMContentLoaded', () => {
       keperluan: document.getElementById('suratKeperluan').value.trim(),
       status: 'Menunggu',
     });
+    addMySuratId(newId);
     saveState(state);
     closeModal('modalSurat');
     renderAll();
@@ -556,6 +637,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('formLaporan').addEventListener('submit', (e) => {
     e.preventDefault();
+    if (!pendingLaporanFoto) {
+      alert('Foto bukti wajib diunggah.');
+      return;
+    }
     state.laporan.unshift({
       id: Date.now(),
       tanggal: new Date().toISOString().slice(0, 10),
@@ -563,8 +648,10 @@ document.addEventListener('DOMContentLoaded', () => {
       kategori: document.getElementById('laporanKategori').value,
       judul: document.getElementById('laporanJudul').value.trim(),
       isi: document.getElementById('laporanIsi').value.trim(),
+      foto: pendingLaporanFoto,
       status: 'Baru',
     });
+    pendingLaporanFoto = '';
     saveState(state);
     closeModal('modalLaporan');
     renderAll();

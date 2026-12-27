@@ -82,6 +82,10 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
           <span>Pengurus & Kontak</span>
         </button>
+        <button class="nav-item" data-page="inventaris">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+          <span>Data Inventaris</span>
+        </button>
       </nav>
 
       <!-- Paling Bawah di Hamburger Menu / Sidebar: Panel Admin -->
@@ -292,8 +296,8 @@
           <div class="card">
             <div class="card-header">
               <div>
-                <div class="card-title">Layanan Pengajuan Surat Pengantar RT 01 RW 06</div>
-                <div class="card-subtitle">Warga dapat mengajukan surat dan mencetak surat yang telah berstatus Selesai</div>
+                <div class="card-title">Riwayat Pengajuan Surat Anda</div>
+                <div class="card-subtitle">Hanya menampilkan pengajuan surat dari perangkat ini untuk menjaga privasi warga</div>
               </div>
               <button class="btn btn-primary" id="btnTambahSurat">+ Ajukan Surat</button>
             </div>
@@ -414,7 +418,48 @@
             </div>
           </div>
         </section>
+        <!-- 9. DATA INVENTARIS -->
+        <section class="page-section" id="page-inventaris">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Data Inventaris Barang RT 01 RW 06</div>
+                <div class="card-subtitle">Daftar aset dan perlengkapan milik bersama warga RT</div>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Nama Barang</th>
+                      <th>Jumlah</th>
+                      <th>Kondisi</th>
+                      <th>Lokasi Penyimpanan</th>
+                      <th>Keterangan</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbodyInventaris"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
       </main>
+    </div>
+  </div>
+
+  <!-- MODAL DETAIL PENGUMUMAN / EVENT -->
+  <div class="modal-backdrop" id="modalDetailInfo">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modalDetailTitle">Detail Informasi</h3>
+        <button class="modal-close" data-close="modalDetailInfo">&times;</button>
+      </div>
+      <div class="modal-body" id="modalDetailBody"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close="modalDetailInfo">Tutup</button>
+      </div>
     </div>
   </div>
 
@@ -526,6 +571,33 @@
             <div class="form-group full">
               <label for="laporanIsi">Detail Lokasi & Keterangan *</label>
               <textarea id="laporanIsi" class="textarea-control" rows="3" required></textarea>
+            </div>
+            <div class="form-group full">
+              <div class="upload-header-row">
+                <label style="margin:0;">Foto Bukti *</label>
+                <span class="upload-required-pill">Wajib diisi</span>
+              </div>
+              <input type="file" id="laporanFotoKamera" accept="image/*" capture="environment" style="display:none;" />
+              <input type="file" id="laporanFotoGaleri" accept="image/*" style="display:none;" />
+              <div class="upload-grid">
+                <label for="laporanFotoKamera" class="upload-card camera">
+                  <div class="upload-card-icon">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                  </div>
+                  <div class="upload-card-title">Ambil Foto</div>
+                  <div class="upload-card-sub">Buka kamera HP</div>
+                </label>
+                <label for="laporanFotoGaleri" class="upload-card gallery">
+                  <div class="upload-card-icon">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                  </div>
+                  <div class="upload-card-title">Pilih Galeri</div>
+                  <div class="upload-card-sub">Screenshot / file</div>
+                </label>
+              </div>
+              <div id="laporanFotoPreview" style="margin-top:0.65rem; display:none;">
+                <img id="laporanFotoImg" alt="Pratinjau foto laporan" style="max-width:100%; max-height:180px; border-radius:8px; border:1px solid var(--border);" />
+              </div>
             </div>
           </div>
         </div>

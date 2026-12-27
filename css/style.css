@@ -1017,6 +1017,182 @@ tbody tr:last-child td {
   font-weight: 500;
   box-shadow: var(--shadow-lg);
   animation: slideUp 0.2s ease;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.toast-undo-btn {
+  background: var(--primary);
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 0.3rem 0.65rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.toast-undo-btn:hover {
+  background: var(--primary-hover);
+}
+
+/* Custom Delete Confirmation Modal */
+.confirm-modal {
+  max-width: 400px;
+  border-radius: 20px;
+  padding: 1.75rem 1.5rem 1.5rem;
+  text-align: center;
+}
+
+.confirm-icon-box {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 1rem;
+  border-radius: 16px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #e11d48;
+  display: grid;
+  place-items: center;
+}
+
+.confirm-title {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--text);
+  margin-bottom: 0.45rem;
+}
+
+.confirm-desc {
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+  margin-bottom: 1.5rem;
+}
+
+.confirm-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.btn-confirm-cancel {
+  background: #f1f5f9;
+  color: var(--text);
+  border: none;
+  border-radius: 12px;
+  padding: 0.72rem 1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-confirm-cancel:hover {
+  background: #e2e8f0;
+}
+
+.btn-confirm-delete {
+  background: #e11d48;
+  color: #fff;
+  border: none;
+  border-radius: 12px;
+  padding: 0.72rem 1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-confirm-delete:hover {
+  background: #be123c;
+}
+
+/* Upload Foto 2-Card Picker */
+.upload-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+}
+
+.upload-required-pill {
+  background: #fef2f2;
+  color: #e11d48;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+}
+
+.upload-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.upload-card {
+  border: 1.5px dashed #cbd5e1;
+  border-radius: 12px;
+  padding: 0.7rem 0.5rem;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.upload-card.camera {
+  border-color: #f97316;
+  background: #fff7ed;
+}
+
+.upload-card.camera:hover {
+  background: #ffedd5;
+}
+
+.upload-card.gallery:hover {
+  background: var(--surface-muted);
+  border-color: #94a3b8;
+}
+
+.upload-card-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  margin-bottom: 0.4rem;
+}
+
+.upload-card-icon svg {
+  width: 17px;
+  height: 17px;
+}
+
+.upload-card.camera .upload-card-icon {
+  background: #ea580c;
+}
+
+.upload-card.gallery .upload-card-icon {
+  background: #334155;
+}
+
+.upload-card-title {
+  font-weight: 700;
+  font-size: 0.82rem;
+  color: var(--text);
+}
+
+.upload-card.camera .upload-card-title {
+  color: #9a3412;
+}
+
+.upload-card-sub {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  margin-top: 0.1rem;
 }
 
 @keyframes slideUp {

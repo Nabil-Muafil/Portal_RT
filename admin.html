@@ -62,6 +62,10 @@
           <span>Tindak Lanjut Aduan</span>
           <span class="nav-badge" id="badgeLaporan">0</span>
         </button>
+        <button class="nav-item" data-page="inventaris">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+          <span>Kelola Inventaris</span>
+        </button>
 
         <div class="nav-section-label">Sistem & Akses</div>
         <button class="nav-item" data-page="admins">
@@ -143,7 +147,10 @@
                   <div class="card-title">Transaksi Kas RT</div>
                   <div class="card-subtitle">Catat pemasukan atau pengeluaran uang kas RT</div>
                 </div>
-                <button class="btn btn-primary" id="btnTambahKas">+ Catat Transaksi</button>
+                <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                  <button class="btn btn-outline" id="btnExportKas">Download Excel</button>
+                  <button class="btn btn-primary" id="btnTambahKas">+ Catat Transaksi</button>
+                </div>
               </div>
               <div class="card-body">
                 <div class="toolbar">
@@ -178,10 +185,16 @@
             <div class="card">
               <div class="card-header">
                 <div>
-                  <div class="card-title">Checklist Iuran Warga Per KK (Rp 30.000 / Bulan)</div>
+                  <div class="card-title" id="iuranTitle">Checklist Iuran Warga Per KK (Rp 30.000 / Bulan)</div>
                   <div class="card-subtitle">Menandai lunas akan otomatis mencatat pemasukan ke buku kas</div>
                 </div>
-                <select class="select-control" id="selectBulanIuran"></select>
+                <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center;">
+                  <button class="btn btn-primary btn-sm" id="btnEditIuranNominal">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                    Ubah Nominal Iuran
+                  </button>
+                  <select class="select-control" id="selectBulanIuran"></select>
+                </div>
               </div>
               <div class="card-body">
                 <div class="table-wrap">
@@ -299,7 +312,7 @@
                 <div class="card-subtitle">Tambah, ubah, hapus, atau ekspor data lengkap penduduk RT 01 RW 06</div>
               </div>
               <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
-                <button class="btn btn-outline" id="btnExportWarga">Ekspor CSV</button>
+                <button class="btn btn-outline" id="btnExportWarga">Download Excel</button>
                 <button class="btn btn-primary" id="btnTambahWarga">+ Tambah Warga</button>
               </div>
             </div>
@@ -377,6 +390,38 @@
             </div>
           </div>
         </section>
+        <!-- 9. KELOLA INVENTARIS -->
+        <section class="page-section" id="page-inventaris">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Kelola Data Inventaris RT</div>
+                <div class="card-subtitle">Catat, perbarui kondisi, atau hapus aset barang milik RT 01 RW 06</div>
+              </div>
+              <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                <button class="btn btn-outline" id="btnExportInventaris">Download Excel</button>
+                <button class="btn btn-primary" id="btnTambahInventaris">+ Tambah Barang</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Nama Barang</th>
+                      <th>Jumlah</th>
+                      <th>Kondisi</th>
+                      <th>Lokasi</th>
+                      <th>Keterangan</th>
+                      <th>Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbodyInventaris"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
       </main>
     </div>
   </div>
@@ -388,21 +433,21 @@
         <h3 id="modalWargaTitle">Tambah Data Warga</h3>
         <button class="modal-close" data-close="modalWarga">&times;</button>
       </div>
-      <form id="formWarga">
+      <form id="formWarga" autocomplete="off">
         <div class="modal-body">
           <input type="hidden" id="wargaId" />
           <div class="form-grid">
             <div class="form-group full">
               <label for="wargaNama">Nama Lengkap *</label>
-              <input type="text" id="wargaNama" class="input-control" required />
+              <input type="text" id="wargaNama" class="input-control" autocomplete="off" required />
             </div>
             <div class="form-group">
               <label for="wargaNik">NIK (16 Digit) *</label>
-              <input type="text" id="wargaNik" class="input-control" maxlength="16" required />
+              <input type="text" id="wargaNik" class="input-control" maxlength="16" autocomplete="off" required />
             </div>
             <div class="form-group">
               <label for="wargaKk">Nomor KK *</label>
-              <input type="text" id="wargaKk" class="input-control" maxlength="16" required />
+              <input type="text" id="wargaKk" class="input-control" maxlength="16" autocomplete="off" required />
             </div>
             <div class="form-group">
               <label for="wargaHubungan">Hubungan Keluarga</label>
@@ -500,11 +545,12 @@
   <div class="modal-backdrop" id="modalPengumuman">
     <div class="modal">
       <div class="modal-header">
-        <h3>Buat Pengumuman Warga</h3>
+        <h3 id="modalPengumumanTitle">Buat Pengumuman Warga</h3>
         <button class="modal-close" data-close="modalPengumuman">&times;</button>
       </div>
       <form id="formPengumuman">
         <div class="modal-body">
+          <input type="hidden" id="pengumumanId" />
           <div class="form-grid">
             <div class="form-group full">
               <label for="pengumumanJudul">Judul Pengumuman *</label>
@@ -542,11 +588,12 @@
   <div class="modal-backdrop" id="modalEvent">
     <div class="modal">
       <div class="modal-header">
-        <h3>Tambah Event Terdekat</h3>
+        <h3 id="modalEventTitle">Tambah Event Terdekat</h3>
         <button class="modal-close" data-close="modalEvent">&times;</button>
       </div>
       <form id="formEvent">
         <div class="modal-body">
+          <input type="hidden" id="eventId" />
           <div class="form-grid">
             <div class="form-group full">
               <label for="eventNama">Nama Event / Kegiatan *</label>
@@ -701,8 +748,91 @@
     </div>
   </div>
 
+  <!-- MODAL INVENTARIS -->
+  <div class="modal-backdrop" id="modalInventaris">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modalInventarisTitle">Tambah Barang Inventaris</h3>
+        <button class="modal-close" data-close="modalInventaris">&times;</button>
+      </div>
+      <form id="formInventaris">
+        <div class="modal-body">
+          <input type="hidden" id="inventarisId" />
+          <div class="form-grid">
+            <div class="form-group full">
+              <label for="inventarisNama">Nama Barang *</label>
+              <input type="text" id="inventarisNama" class="input-control" required />
+            </div>
+            <div class="form-group">
+              <label for="inventarisJumlah">Jumlah (Unit) *</label>
+              <input type="number" id="inventarisJumlah" class="input-control" min="1" required />
+            </div>
+            <div class="form-group">
+              <label for="inventarisKondisi">Kondisi *</label>
+              <select id="inventarisKondisi" class="select-control">
+                <option value="Baik">Baik</option>
+                <option value="Rusak Ringan">Rusak Ringan</option>
+                <option value="Perlu Perbaikan">Perlu Perbaikan</option>
+              </select>
+            </div>
+            <div class="form-group full">
+              <label for="inventarisLokasi">Lokasi Penyimpanan *</label>
+              <input type="text" id="inventarisLokasi" class="input-control" placeholder="Contoh: Gudang Pos Kamling" required />
+            </div>
+            <div class="form-group full">
+              <label for="inventarisKeterangan">Keterangan</label>
+              <textarea id="inventarisKeterangan" class="textarea-control" rows="2"></textarea>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close="modalInventaris">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Barang</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL UBAH NOMINAL IURAN -->
+  <div class="modal-backdrop" id="modalIuranNominal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Ubah Nominal Iuran Wajib</h3>
+        <button class="modal-close" data-close="modalIuranNominal">&times;</button>
+      </div>
+      <form id="formIuranNominal">
+        <div class="modal-body">
+          <div class="form-group">
+            <label for="inputIuranNominal">Nominal Iuran per KK / Bulan (Rp) *</label>
+            <input type="number" id="inputIuranNominal" class="input-control" min="1000" step="1000" required />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close="modalIuranNominal">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Nominal</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL KONFIRMASI HAPUS -->
+  <div class="modal-backdrop" id="modalConfirmDelete">
+    <div class="modal confirm-modal">
+      <div class="confirm-icon-box">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+      </div>
+      <div class="confirm-title" id="confirmDeleteTitle">Hapus Data?</div>
+      <div class="confirm-desc" id="confirmDeleteDesc">Data yang dipilih akan dihapus permanen.</div>
+      <div class="confirm-actions">
+        <button type="button" class="btn-confirm-cancel" data-close="modalConfirmDelete">Batal</button>
+        <button type="button" class="btn-confirm-delete" id="btnConfirmDelete">Ya, Hapus</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast-container" id="toastContainer"></div>
 
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="js/store.js"></script>
   <script src="js/admin.js"></script>
 </body>
