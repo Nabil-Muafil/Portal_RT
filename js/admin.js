@@ -478,6 +478,7 @@ window.editPengumuman = function (id) {
   document.getElementById('pengumumanLampiran').value = '';
   pendingPengumumanLampiran = p.lampiran ? { data: p.lampiran, nama: p.lampiranNama } : null;
   document.getElementById('pengumumanLampiranInfo').textContent = p.lampiranNama ? `File saat ini: ${p.lampiranNama}` : '';
+  document.getElementById('btnHapusPengumumanLampiran').style.display = p.lampiran ? 'inline-flex' : 'none';
   openModal('modalPengumuman');
 };
 
@@ -501,6 +502,7 @@ window.editEvent = function (id) {
   document.getElementById('eventLampiran').value = '';
   pendingEventLampiran = ev.lampiran ? { data: ev.lampiran, nama: ev.lampiranNama } : null;
   document.getElementById('eventLampiranInfo').textContent = ev.lampiranNama ? `File saat ini: ${ev.lampiranNama}` : '';
+  document.getElementById('btnHapusEventLampiran').style.display = ev.lampiran ? 'inline-flex' : 'none';
   openModal('modalEvent');
 };
 
@@ -747,20 +749,34 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('pengumumanId').value = '';
     pendingPengumumanLampiran = null;
     document.getElementById('pengumumanLampiranInfo').textContent = '';
+    document.getElementById('btnHapusPengumumanLampiran').style.display = 'none';
     document.getElementById('modalPengumumanTitle').textContent = 'Buat Pengumuman Warga';
     document.getElementById('pengumumanTanggal').value = getTodayLocalISO();
     openModal('modalPengumuman');
   });
 
-  document.getElementById('pengumumanLampiran').addEventListener('change', (e) => {
+  document.getElementById('btnHapusPengumumanLampiran').addEventListener('click', () => {
+    pendingPengumumanLampiran = null;
+    document.getElementById('pengumumanLampiran').value = '';
+    document.getElementById('pengumumanLampiranInfo').textContent = 'Surat dihapus (klik Publikasikan/Simpan untuk menyimpan perubahan).';
+    document.getElementById('btnHapusPengumumanLampiran').style.display = 'none';
+  });
+
+  document.getElementById('pengumumanLampiran').addEventListener('change', async (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      pendingPengumumanLampiran = { data: ev.target.result, nama: file.name };
-      document.getElementById('pengumumanLampiranInfo').textContent = `File dipilih: ${file.name}`;
-    };
-    reader.readAsDataURL(file);
+    try {
+      const result = await compressMediaFile(file);
+      pendingPengumumanLampiran = { data: result.dataUrl, nama: result.file.name };
+      const sizeInfo = result.compressedSize < result.originalSize
+        ? `(${formatFileSize(result.originalSize)} → ${formatFileSize(result.compressedSize)})`
+        : `(${formatFileSize(result.originalSize)})`;
+      document.getElementById('pengumumanLampiranInfo').textContent = `File siap: ${result.file.name} ${sizeInfo}`;
+      document.getElementById('btnHapusPengumumanLampiran').style.display = 'inline-flex';
+    } catch (err) {
+      alert(err.message || 'Gagal memproses file.');
+      e.target.value = '';
+    }
   });
 
   document.getElementById('btnTambahEvent').addEventListener('click', () => {
@@ -768,20 +784,34 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('eventId').value = '';
     pendingEventLampiran = null;
     document.getElementById('eventLampiranInfo').textContent = '';
+    document.getElementById('btnHapusEventLampiran').style.display = 'none';
     document.getElementById('modalEventTitle').textContent = 'Tambah Acara Terdekat';
     document.getElementById('eventTanggal').value = getTodayLocalISO();
     openModal('modalEvent');
   });
 
-  document.getElementById('eventLampiran').addEventListener('change', (e) => {
+  document.getElementById('btnHapusEventLampiran').addEventListener('click', () => {
+    pendingEventLampiran = null;
+    document.getElementById('eventLampiran').value = '';
+    document.getElementById('eventLampiranInfo').textContent = 'Surat dihapus (klik Simpan Acara untuk menyimpan perubahan).';
+    document.getElementById('btnHapusEventLampiran').style.display = 'none';
+  });
+
+  document.getElementById('eventLampiran').addEventListener('change', async (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      pendingEventLampiran = { data: ev.target.result, nama: file.name };
-      document.getElementById('eventLampiranInfo').textContent = `File dipilih: ${file.name}`;
-    };
-    reader.readAsDataURL(file);
+    try {
+      const result = await compressMediaFile(file);
+      pendingEventLampiran = { data: result.dataUrl, nama: result.file.name };
+      const sizeInfo = result.compressedSize < result.originalSize
+        ? `(${formatFileSize(result.originalSize)} → ${formatFileSize(result.compressedSize)})`
+        : `(${formatFileSize(result.originalSize)})`;
+      document.getElementById('eventLampiranInfo').textContent = `File siap: ${result.file.name} ${sizeInfo}`;
+      document.getElementById('btnHapusEventLampiran').style.display = 'inline-flex';
+    } catch (err) {
+      alert(err.message || 'Gagal memproses file.');
+      e.target.value = '';
+    }
   });
 
   document.getElementById('btnTambahSurat').addEventListener('click', () => {
@@ -1050,15 +1080,19 @@ document.addEventListener('DOMContentLoaded', () => {
     showToast('File Excel (.xlsx) laporan kas berhasil diunduh.');
   });
 
-  document.getElementById('btnResetDemo').addEventListener('click', () => {
-    if (!confirm('Kembalikan semua data RT ke data contoh awal?')) return;
-    state = getDefaultData();
-    saveState(state);
-    renderAll();
-    showToast('Data contoh berhasil dikembalikan.');
+  document.getElementById('btnLogout').addEventListener('click', () => {
+    openModal('modalConfirmLogout');
   });
 
-  document.getElementById('btnLogout').addEventListener('click', () => {
+  document.getElementById('btnConfirmLogout').addEventListener('click', async () => {
+    closeModal('modalConfirmLogout');
+    if (typeof sb !== 'undefined') {
+      try {
+        await sb.auth.signOut();
+      } catch (err) {
+        console.warn('Gagal signOut Supabase:', err);
+      }
+    }
     clearSession();
     window.location.href = 'login.html';
   });

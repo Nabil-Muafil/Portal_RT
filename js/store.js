@@ -307,6 +307,27 @@ function closeModal(id) {
   if (el) el.classList.remove('open');
 }
 
+let activeLampiranBlobUrl = null;
+
+function dataUrlToBlobUrl(dataUrl) {
+  if (!dataUrl || !dataUrl.startsWith('data:')) return dataUrl;
+  const parts = dataUrl.split(',');
+  if (parts.length < 2) return dataUrl;
+  const mimeMatch = parts[0].match(/:(.*?);/);
+  const mime = mimeMatch ? mimeMatch[1] : 'application/octet-stream';
+  const binary = atob(parts[1]);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  const blob = new Blob([bytes], { type: mime });
+  if (activeLampiranBlobUrl) {
+    URL.revokeObjectURL(activeLampiranBlobUrl);
+  }
+  activeLampiranBlobUrl = URL.createObjectURL(blob);
+  return activeLampiranBlobUrl;
+}
+
 function previewLampiran(dataUrl, fileName, title) {
   const titleEl = document.getElementById('modalLampiranTitle');
   const bodyEl = document.getElementById('modalLampiranBody');
@@ -314,14 +335,25 @@ function previewLampiran(dataUrl, fileName, title) {
   if (!titleEl || !bodyEl || !downloadBtn) return;
 
   titleEl.textContent = title || 'Pratinjau Surat';
-  downloadBtn.href = dataUrl;
-  downloadBtn.download = fileName || 'lampiran-surat';
 
   const isPdf = dataUrl.startsWith('data:application/pdf') || (fileName || '').toLowerCase().endsWith('.pdf');
+  const viewUrl = isPdf ? dataUrlToBlobUrl(dataUrl) : dataUrl;
+
+  downloadBtn.href = viewUrl;
+  downloadBtn.download = fileName || (isPdf ? 'lampiran-surat.pdf' : 'lampiran-surat.jpg');
+
   if (isPdf) {
-    bodyEl.innerHTML = `<iframe src="${dataUrl}" style="width:100%; height:65vh; border:none; border-radius:8px;"></iframe>`;
+    const iframeSrc = `${viewUrl}#navpanes=0&view=FitH`;
+    bodyEl.innerHTML = `
+      <div style="display:flex; flex-direction:column; gap:0.75rem;">
+        <iframe src="${iframeSrc}" style="width:100%; height:62vh; border:1px solid var(--border); border-radius:8px; background:#fff;"></iframe>
+        <div style="font-size:0.82rem; color:var(--text-muted); text-align:center;">
+          Jika pratinjau PDF tidak tampil di browser Anda, silakan tekan <a href="${viewUrl}" target="_blank" rel="noopener" style="color:var(--primary); font-weight:700; text-decoration:underline;">Buka di Tab Baru</a> atau tombol <strong>Download</strong>.
+        </div>
+      </div>
+    `;
   } else {
-    bodyEl.innerHTML = `<div style="text-align:center;"><img src="${dataUrl}" alt="${escapeHtml(fileName || 'Surat')}" style="max-width:100%; max-height:65vh; border-radius:8px; border:1px solid var(--border);" /></div>`;
+    bodyEl.innerHTML = `<div style="text-align:center;"><img src="${viewUrl}" alt="${escapeHtml(fileName || 'Surat')}" style="max-width:100%; max-height:65vh; border-radius:8px; border:1px solid var(--border);" /></div>`;
   }
   openModal('modalLampiran');
 }

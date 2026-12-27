@@ -580,7 +580,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const linkAdmin = document.getElementById('linkPanelAdmin');
   if (session) {
     linkAdmin.href = 'admin.html';
-    linkAdmin.querySelector('span').textContent = `Panel Admin (${session.username})`;
+    linkAdmin.querySelector('span').textContent = 'Panel Admin (Aktif)';
   }
 
   document.querySelectorAll('.nav-item').forEach((btn) => {
@@ -634,16 +634,21 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   let pendingLaporanFoto = '';
-  function handleLaporanFile(e) {
+  async function handleLaporanFile(e) {
     const file = e.target.files[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      pendingLaporanFoto = ev.target.result;
+    try {
+      const result = await compressMediaFile(file);
+      pendingLaporanFoto = result.dataUrl;
       document.getElementById('laporanFotoImg').src = pendingLaporanFoto;
       document.getElementById('laporanFotoPreview').style.display = 'block';
-    };
-    reader.readAsDataURL(file);
+      if (result.compressedSize < result.originalSize) {
+        showToast(`Foto dikompres: ${formatFileSize(result.originalSize)} → ${formatFileSize(result.compressedSize)}`);
+      }
+    } catch (err) {
+      alert(err.message || 'Gagal memproses foto.');
+      e.target.value = '';
+    }
   }
   document.getElementById('laporanFotoKamera').addEventListener('change', handleLaporanFile);
   document.getElementById('laporanFotoGaleri').addEventListener('change', handleLaporanFile);

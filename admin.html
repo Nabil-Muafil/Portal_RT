@@ -82,7 +82,6 @@
 
       <div class="sidebar-footer">
         <a href="index.html" class="btn-admin-panel" style="text-align:center;">Lihat Portal Warga</a>
-        <button class="btn-reset-demo" id="btnResetDemo">Reset Data Contoh</button>
         <button class="btn-reset-demo" id="btnLogout" style="border-color:rgba(248,113,113,0.4); color:#fca5a5;">Keluar (Logout)</button>
       </div>
     </aside>
@@ -615,7 +614,10 @@
             <div class="form-group full">
               <label for="pengumumanLampiran">Upload Surat Pemberitahuan (Opsional)</label>
               <input type="file" id="pengumumanLampiran" class="input-control" accept="image/*,.pdf" />
-              <div id="pengumumanLampiranInfo" style="font-size:0.78rem; color:var(--text-muted); margin-top:0.25rem;"></div>
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:0.5rem; margin-top:0.35rem;">
+                <div id="pengumumanLampiranInfo" style="font-size:0.78rem; color:var(--text-muted);"></div>
+                <button type="button" id="btnHapusPengumumanLampiran" class="btn btn-danger-outline btn-sm" style="display:none;">Hapus Surat</button>
+              </div>
             </div>
           </div>
         </div>
@@ -661,7 +663,10 @@
             <div class="form-group full">
               <label for="eventLampiran">Upload Surat Acara (Opsional)</label>
               <input type="file" id="eventLampiran" class="input-control" accept="image/*,.pdf" />
-              <div id="eventLampiranInfo" style="font-size:0.78rem; color:var(--text-muted); margin-top:0.25rem;"></div>
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:0.5rem; margin-top:0.35rem;">
+                <div id="eventLampiranInfo" style="font-size:0.78rem; color:var(--text-muted);"></div>
+                <button type="button" id="btnHapusEventLampiran" class="btn btn-danger-outline btn-sm" style="display:none;">Hapus Surat</button>
+              </div>
             </div>
           </div>
         </div>
@@ -915,6 +920,21 @@
     </div>
   </div>
 
+  <!-- MODAL KONFIRMASI LOGOUT -->
+  <div class="modal-backdrop" id="modalConfirmLogout">
+    <div class="modal confirm-modal">
+      <div class="confirm-icon-box">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+      </div>
+      <div class="confirm-title">Keluar dari Panel Admin?</div>
+      <div class="confirm-desc">Anda perlu login kembali untuk mengakses dan mengelola Panel Admin.</div>
+      <div class="confirm-actions">
+        <button type="button" class="btn-confirm-cancel" data-close="modalConfirmLogout">Batal</button>
+        <button type="button" class="btn-confirm-delete" id="btnConfirmLogout">Ya, Keluar</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL KONFIRMASI HAPUS -->
   <div class="modal-backdrop" id="modalConfirmDelete">
     <div class="modal confirm-modal">
@@ -933,6 +953,8 @@
   <div class="toast-container" id="toastContainer"></div>
 
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase.js"></script>
   <script src="js/store.js"></script>
   <script src="js/admin.js"></script>
 </body>
