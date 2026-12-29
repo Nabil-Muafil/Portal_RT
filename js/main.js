@@ -110,7 +110,7 @@ function renderGreeting() {
   const now = new Date();
   el.innerHTML = `
     <div class="greeting-title">${getGreetingText(now)}, Warga RT 01</div>
-    <div class="greeting-sub">${formatHariTanggalIndo(now)} • Portal Informasi RT 01 RW 06 Kelurahan Tunggorono</div>
+    <div class="greeting-sub">${formatHariTanggalIndo(now)}</div>
   `;
 }
 
