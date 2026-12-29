@@ -1,6 +1,7 @@
 const SESSION_KEY = 'rt01_rw06_session_v1';
 const MY_SURAT_KEY = 'rt01_rw06_my_surat_history_v1';
 const DELETED_SURAT_KEY = 'rt01_rw06_deleted_surat_v1';
+const MY_LAPORAN_KEY = 'rt01_rw06_my_laporan_ids_v1';
 const IURAN_NOMINAL = 30000;
 
 const BULAN_LIST = [
@@ -29,6 +30,7 @@ function getEmptyState() {
     pengumuman: [],
     events: [],
     laporan: [],
+    laporanPesan: [],
     ronda: [],
     pengurus: [],
     kontakDarurat: [],
@@ -140,6 +142,18 @@ function mapLaporanFromDb(r) {
   };
 }
 
+function mapLaporanPesanFromDb(r) {
+  return {
+    id: r.id,
+    laporanId: r.laporan_id,
+    pengirimRole: r.pengirim_role || 'warga',
+    pengirimNama: r.pengirim_nama || '',
+    isi: r.isi || '',
+    fotoUrl: r.foto_url || '',
+    createdAt: r.created_at || '',
+  };
+}
+
 function mapRondaFromDb(r) {
   let petugas = [];
   if (Array.isArray(r.petugas)) {
@@ -202,6 +216,7 @@ async function fetchPublicState() {
     pengumumanRows,
     eventRows,
     laporanRows,
+    laporanPesanRows,
     rondaRows,
     pengurusRows,
     kontakRows,
@@ -216,6 +231,7 @@ async function fetchPublicState() {
     safeQuery(() => sb.from('pengumuman').select('*').order('tanggal', { ascending: false }), []),
     safeQuery(() => sb.from('events').select('*').order('tanggal', { ascending: true }), []),
     safeQuery(() => sb.from('laporan').select('*').order('tanggal', { ascending: false }).order('id', { ascending: false }), []),
+    safeQuery(() => sb.from('laporan_pesan').select('*').order('created_at', { ascending: true }).order('id', { ascending: true }), []),
     safeQuery(() => sb.from('ronda').select('*').order('id', { ascending: true }), []),
     safeQuery(() => sb.from('pengurus').select('*').order('id', { ascending: true }), []),
     safeQuery(() => sb.from('kontak_darurat').select('*').order('id', { ascending: true }), []),
@@ -238,6 +254,7 @@ async function fetchPublicState() {
   next.pengumuman = pengumumanRows.map(mapPengumumanFromDb);
   next.events = eventRows.map(mapEventFromDb);
   next.laporan = laporanRows.map(mapLaporanFromDb);
+  next.laporanPesan = (laporanPesanRows || []).map(mapLaporanPesanFromDb);
   next.ronda = rondaRows.map(mapRondaFromDb);
   next.pengurus = pengurusRows;
   next.kontakDarurat = kontakRows;
@@ -271,6 +288,7 @@ async function fetchAdminState() {
     pengumumanRows,
     eventRows,
     laporanRows,
+    laporanPesanRows,
     rondaRows,
     pengurusRows,
     kontakRows,
@@ -286,6 +304,7 @@ async function fetchAdminState() {
     safeQuery(() => sb.from('pengumuman').select('*').order('tanggal', { ascending: false }), []),
     safeQuery(() => sb.from('events').select('*').order('tanggal', { ascending: true }), []),
     safeQuery(() => sb.from('laporan').select('*').order('tanggal', { ascending: false }).order('id', { ascending: false }), []),
+    safeQuery(() => sb.from('laporan_pesan').select('*').order('created_at', { ascending: true }).order('id', { ascending: true }), []),
     safeQuery(() => sb.from('ronda').select('*').order('id', { ascending: true }), []),
     safeQuery(() => sb.from('pengurus').select('*').order('id', { ascending: true }), []),
     safeQuery(() => sb.from('kontak_darurat').select('*').order('id', { ascending: true }), []),
@@ -309,6 +328,7 @@ async function fetchAdminState() {
   next.pengumuman = pengumumanRows.map(mapPengumumanFromDb);
   next.events = eventRows.map(mapEventFromDb);
   next.laporan = laporanRows.map(mapLaporanFromDb);
+  next.laporanPesan = (laporanPesanRows || []).map(mapLaporanPesanFromDb);
   next.ronda = rondaRows.map(mapRondaFromDb);
   next.pengurus = pengurusRows;
   next.kontakDarurat = kontakRows;
@@ -378,6 +398,183 @@ function syncMySuratHistoryFromRows(remoteRows) {
   if (changed) {
     localStorage.setItem(MY_SURAT_KEY, JSON.stringify(updated));
   }
+}
+
+function getMyLaporanIds() {
+  try {
+    const raw = localStorage.getItem(MY_LAPORAN_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.map((id) => Number(id)).filter((n) => !Number.isNaN(n)) : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveMyLaporanId(id) {
+  const numId = Number(id);
+  if (!numId || Number.isNaN(numId)) return;
+  const list = getMyLaporanIds();
+  if (!list.includes(numId)) {
+    list.unshift(numId);
+    localStorage.setItem(MY_LAPORAN_KEY, JSON.stringify(list));
+  }
+}
+
+function isMyLaporan(id) {
+  return getMyLaporanIds().includes(Number(id));
+}
+
+function formatChatTanggalSingkat(value) {
+  if (!value) return '';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value);
+  return new Intl.DateTimeFormat('id-ID', {
+    day: 'numeric',
+    month: 'short',
+  }).format(d);
+}
+
+function formatChatWaktu(value) {
+  if (!value) return '';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value);
+  return new Intl.DateTimeFormat('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(d);
+}
+
+function getLaporanMessages(stateObj, laporanItem) {
+  if (!laporanItem) return [];
+  const rows = (stateObj?.laporanPesan || [])
+    .filter((m) => Number(m.laporanId) === Number(laporanItem.id))
+    .sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0) || Number(a.id || 0) - Number(b.id || 0));
+
+  if (rows.length > 0) return rows;
+
+  // Fallback untuk data lama yang hanya punya kolom tanggapan
+  if (laporanItem.tanggapan && String(laporanItem.tanggapan).trim()) {
+    return [{
+      id: `legacy-${laporanItem.id}`,
+      laporanId: laporanItem.id,
+      pengirimRole: 'admin',
+      pengirimNama: 'Pengurus RT',
+      isi: laporanItem.tanggapan,
+      fotoUrl: '',
+      createdAt: laporanItem.tanggapanAt || laporanItem.tanggal || '',
+    }];
+  }
+  return [];
+}
+
+function renderLaporanStatusDotBadge(status) {
+  const normalized = status === 'Ditindaklanjuti' ? 'Diproses' : (status || 'Baru');
+  let cls = 'badge-warning';
+  if (normalized === 'Selesai') cls = 'badge-success';
+  else if (normalized === 'Diproses') cls = 'badge-info';
+  return `<span class="badge ${cls} badge-status-dot"><span class="status-dot"></span>${escapeHtml(normalized)}</span>`;
+}
+
+function buildLaporanCardHtml(stateObj, l, { isAdmin = false } = {}) {
+  const msgs = getLaporanMessages(stateObj, l);
+  const lastMsg = msgs.length > 0 ? msgs[msgs.length - 1] : null;
+  const normalizedStatus = l.status === 'Ditindaklanjuti' ? 'Diproses' : (l.status || 'Baru');
+
+  let previewHtml = '';
+  if (lastMsg) {
+    const labelPengirim = lastMsg.pengirimRole === 'admin'
+      ? `Balasan ${lastMsg.pengirimNama || 'Pengurus RT'}`
+      : `Pesan ${lastMsg.pengirimNama || l.pelapor || 'Warga'}`;
+    const tgl = formatChatTanggalSingkat(lastMsg.createdAt);
+    const previewText = lastMsg.isi
+      ? escapeHtml(lastMsg.isi)
+      : (lastMsg.fotoUrl ? '<em>Mengirim foto detail</em>' : '');
+    previewHtml = `
+      <div class="aduan-reply-preview">
+        <div class="aduan-reply-meta">${escapeHtml(labelPengirim)}${tgl ? `, ${escapeHtml(tgl)}` : ''}</div>
+        <div class="aduan-reply-text">${previewText}</div>
+      </div>
+    `;
+  } else {
+    previewHtml = `
+      <div class="aduan-reply-preview aduan-reply-preview--empty">
+        <div class="aduan-reply-text">Belum ada balasan di percakapan ini.</div>
+      </div>
+    `;
+  }
+
+  const adminControls = isAdmin ? `
+    <div class="aduan-admin-controls">
+      <select class="select-control aduan-status-select" onchange="updateStatusLaporan(${l.id}, this.value)">
+        <option value="Baru" ${normalizedStatus === 'Baru' ? 'selected' : ''}>Baru</option>
+        <option value="Diproses" ${normalizedStatus === 'Diproses' ? 'selected' : ''}>Diproses</option>
+        <option value="Selesai" ${normalizedStatus === 'Selesai' ? 'selected' : ''}>Selesai</option>
+      </select>
+      <button type="button" class="btn btn-danger-outline btn-sm" onclick="deleteLaporan(${l.id})">Hapus</button>
+    </div>
+  ` : '';
+
+  const myTag = (!isAdmin && isMyLaporan(l.id))
+    ? ' <span class="badge badge-teal" style="margin-left:0.25rem;">Aduan Anda</span>'
+    : '';
+
+  return `
+    <div class="aduan-card">
+      <div class="aduan-card-top">
+        <div class="aduan-card-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+        </div>
+        <div class="aduan-card-heading">
+          <div class="aduan-card-title">${escapeHtml(l.judul)}${myTag}</div>
+          <div class="aduan-card-meta">${escapeHtml(l.kategori)} • ${formatChatTanggalSingkat(l.tanggal)} • Pelapor: ${escapeHtml(l.pelapor)}</div>
+        </div>
+        <div class="aduan-card-badge">
+          ${renderLaporanStatusDotBadge(l.status)}
+        </div>
+      </div>
+      ${previewHtml}
+      <div class="aduan-card-actions">
+        <button type="button" class="btn aduan-open-btn" onclick="openChatLaporan(${l.id})">
+          Buka percakapan${msgs.length > 0 ? ` (${msgs.length})` : ''}
+        </button>
+        ${adminControls}
+      </div>
+    </div>
+  `;
+}
+
+function buildLaporanGroupedHtml(stateObj, { isAdmin = false } = {}) {
+  const all = stateObj?.laporan || [];
+  if (!all.length) {
+    return '<div class="empty-state">Belum ada laporan atau aduan warga.</div>';
+  }
+  const berjalan = all.filter((l) => l.status !== 'Selesai');
+  const selesai = all.filter((l) => l.status === 'Selesai');
+
+  const parts = [];
+  if (berjalan.length > 0) {
+    parts.push(`
+      <div class="aduan-group">
+        <div class="aduan-group-label">BERJALAN</div>
+        <div class="aduan-list">
+          ${berjalan.map((l) => buildLaporanCardHtml(stateObj, l, { isAdmin })).join('')}
+        </div>
+      </div>
+    `);
+  }
+  if (selesai.length > 0) {
+    parts.push(`
+      <div class="aduan-group">
+        <div class="aduan-group-label">SELESAI</div>
+        <div class="aduan-list">
+          ${selesai.map((l) => buildLaporanCardHtml(stateObj, l, { isAdmin })).join('')}
+        </div>
+      </div>
+    `);
+  }
+  return parts.join('');
 }
 
 const ARCHIVE_TTL_MS = 24 * 60 * 60 * 1000; // 24 jam

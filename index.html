@@ -30,7 +30,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=7" />
+  <link rel="stylesheet" href="css/style.css?v=8" />
   <script>try{var t=localStorage.getItem('rt01_theme_v1')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 </head>
 <body>
@@ -417,12 +417,12 @@
             <div class="card-header">
               <div>
                 <div class="card-title">Aspirasi, Keluhan & Laporan Warga</div>
-                <div class="card-subtitle">Sampaikan masukan terkait fasilitas, kebersihan, atau keamanan lingkungan</div>
+                <div class="card-subtitle" id="laporanSummary">Sampaikan masukan terkait fasilitas, kebersihan, atau keamanan lingkungan</div>
               </div>
-              <button class="btn btn-primary" id="btnTambahLaporan">+ Kirim Laporan</button>
+              <button class="btn btn-primary" id="btnTambahLaporan">+ Buat</button>
             </div>
             <div class="card-body">
-              <div class="feed-list" id="listLaporan"></div>
+              <div id="listLaporan"></div>
             </div>
           </div>
         </section>
@@ -721,6 +721,37 @@
     </div>
   </div>
 
+  <!-- MODAL CHAT PERCAKAPAN ADUAN -->
+  <div class="modal-backdrop" id="modalChatLaporan">
+    <div class="modal chat-modal">
+      <div class="modal-header">
+        <h3 id="chatLaporanTitle">Percakapan Aduan</h3>
+        <button class="modal-close" data-close="modalChatLaporan">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="chatLaporanSummary" class="chat-summary-box"></div>
+        <div id="chatLaporanMessages" class="chat-messages"></div>
+        <form id="formChatLaporan" class="chat-composer" style="display:none;">
+          <input type="hidden" id="chatLaporanId" />
+          <div id="chatPhotoPreview" class="chat-photo-preview" style="display:none;">
+            <img id="chatPhotoPreviewImg" alt="Preview foto chat" />
+            <span id="chatPhotoPreviewName" style="font-size:0.8rem; color:var(--text-muted); flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
+            <button type="button" class="btn btn-danger-outline btn-sm" id="btnHapusChatPhoto">Hapus</button>
+          </div>
+          <div class="chat-composer-row">
+            <textarea id="chatLaporanIsi" class="textarea-control" rows="2" placeholder="Tulis pesan atau kabar terbaru... (hindari NIK/No. KK)"></textarea>
+          </div>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:0.5rem; flex-wrap:wrap;">
+            <label class="chat-photo-btn" for="chatLaporanFoto">📷 Lampirkan Foto</label>
+            <input type="file" id="chatLaporanFoto" accept="image/*" style="display:none;" />
+            <button type="submit" class="btn btn-primary btn-sm" id="btnKirimChatLaporan">Kirim Pesan</button>
+          </div>
+        </form>
+        <div id="chatLaporanClosed" class="chat-closed-banner" style="display:none;"></div>
+      </div>
+    </div>
+  </div>
+
   <div class="toast-container" id="toastContainer"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
@@ -728,7 +759,7 @@
   <script src="js/supabase.js?v=20261229b"></script>
 
   <script src="js/theme.js"></script>
-  <script src="js/store.js?v=20261229b"></script>
-  <script src="js/main.js?v=20261229b"></script>
+  <script src="js/store.js?v=20261229d"></script>
+  <script src="js/main.js?v=20261229d"></script>
 </body>
 </html>

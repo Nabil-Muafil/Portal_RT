@@ -549,22 +549,111 @@ function renderKegiatan() {
   `).join('');
 }
 
-function renderLaporan() {
-  document.getElementById('listLaporan').innerHTML = state.laporan.map((l) => `
-    <div class="feed-item">
-      <div class="feed-item-header">
+let activeChatLaporanId = null;
+let pendingChatFotoFile = null;
+
+function clearChatFotoPreview() {
+  pendingChatFotoFile = null;
+  const input = document.getElementById('chatLaporanFoto');
+  const preview = document.getElementById('chatPhotoPreview');
+  const img = document.getElementById('chatPhotoPreviewImg');
+  if (input) input.value = '';
+  if (preview) preview.style.display = 'none';
+  if (img) img.removeAttribute('src');
+}
+
+function renderChatLaporanBody(laporanId) {
+  const item = (state.laporan || []).find((l) => Number(l.id) === Number(laporanId));
+  if (!item) return;
+
+  const titleEl = document.getElementById('chatLaporanTitle');
+  const summaryEl = document.getElementById('chatLaporanSummary');
+  const msgsEl = document.getElementById('chatLaporanMessages');
+  const formEl = document.getElementById('formChatLaporan');
+  const closedEl = document.getElementById('chatLaporanClosed');
+  const idInput = document.getElementById('chatLaporanId');
+
+  if (titleEl) titleEl.textContent = item.judul || 'Percakapan Aduan';
+  if (idInput) idInput.value = item.id;
+
+  if (summaryEl) {
+    summaryEl.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.5rem; flex-wrap:wrap;">
         <div>
-          <span class="feed-item-title">${escapeHtml(l.judul)}</span>
-          <span class="badge badge-neutral" style="margin-left:0.4rem;">${escapeHtml(l.kategori)}</span>
+          <div class="chat-summary-title">${escapeHtml(item.judul)}</div>
+          <div class="chat-summary-meta">${escapeHtml(item.kategori)} • ${formatTanggal(item.tanggal)} • Pelapor: ${escapeHtml(item.pelapor)}</div>
         </div>
-        ${renderStatusBadge(l.status)}
+        ${renderLaporanStatusDotBadge(item.status)}
       </div>
-      <div class="feed-item-meta">Pelapor: ${escapeHtml(l.pelapor)} • ${formatTanggal(l.tanggal)}</div>
-      <div style="font-size:0.9rem; color:var(--text);"><strong>Lokasi dan keterangan:</strong> ${escapeHtml(l.isi)}</div>
-      ${l.foto ? `<div style="margin-top:0.5rem;"><img src="${escapeHtml(l.foto)}" alt="Foto laporan" style="max-width:240px; max-height:180px; border-radius:8px; border:1px solid var(--border); object-fit:cover;" /></div>` : ''}
-      ${l.tanggapan ? `<div style="margin-top:0.65rem; padding:0.75rem 0.9rem; background:var(--primary-soft); border-left:3px solid var(--primary); border-radius:6px; font-size:0.88rem;"><div style="font-weight:700; color:var(--primary); margin-bottom:0.2rem;">Tanggapan Pengurus RT</div><div style="color:var(--text);">${escapeHtml(l.tanggapan)}</div></div>` : ''}
-    </div>
-  `).join('') || '<div class="empty-state">Belum ada laporan warga.</div>';
+      <div class="chat-summary-desc">${escapeHtml(item.isi)}</div>
+      ${item.foto ? `<a href="${escapeHtml(item.foto)}" target="_blank" rel="noopener" class="chat-summary-foto"><img src="${escapeHtml(item.foto)}" alt="Foto detail aduan" /></a>` : ''}
+    `;
+  }
+
+  const msgs = getLaporanMessages(state, item);
+  if (msgsEl) {
+    msgsEl.innerHTML = msgs.length
+      ? msgs.map((m) => {
+          const isMine = m.pengirimRole === 'warga';
+          const sender = m.pengirimRole === 'admin'
+            ? `${m.pengirimNama || 'Pengurus RT'} (Pengurus)`
+            : (m.pengirimNama || item.pelapor || 'Warga');
+          const fotoHtml = m.fotoUrl
+            ? `<a href="${escapeHtml(m.fotoUrl)}" target="_blank" rel="noopener" class="chat-bubble-foto"><img src="${escapeHtml(m.fotoUrl)}" alt="Lampiran foto" /></a>`
+            : '';
+          return `
+            <div class="chat-bubble ${isMine ? 'chat-bubble--mine' : ''}">
+              <div class="chat-bubble-meta">${escapeHtml(sender)} • ${escapeHtml(formatChatWaktu(m.createdAt))}</div>
+              ${m.isi ? `<div class="chat-bubble-text">${escapeHtml(m.isi)}</div>` : ''}
+              ${fotoHtml}
+            </div>
+          `;
+        }).join('')
+      : '<div class="chat-empty">Belum ada balasan di percakapan ini.</div>';
+    msgsEl.scrollTop = msgsEl.scrollHeight;
+  }
+
+  const isClosed = item.status === 'Selesai';
+  const canReply = !isClosed && isMyLaporan(item.id);
+  if (formEl) formEl.style.display = canReply ? 'flex' : 'none';
+  if (closedEl) {
+    if (isClosed) {
+      closedEl.style.display = 'block';
+      closedEl.textContent = 'Percakapan ditutup karena aduan telah selesai.';
+    } else if (!isMyLaporan(item.id)) {
+      closedEl.style.display = 'block';
+      closedEl.textContent = 'Hanya pelapor (dari perangkat pengirim) atau pengurus RT yang dapat mengirim balasan.';
+    } else {
+      closedEl.style.display = 'none';
+    }
+  }
+}
+
+window.openChatLaporan = function (id) {
+  activeChatLaporanId = Number(id);
+  clearChatFotoPreview();
+  const isiEl = document.getElementById('chatLaporanIsi');
+  if (isiEl) isiEl.value = '';
+  renderChatLaporanBody(activeChatLaporanId);
+  openModal('modalChatLaporan');
+};
+
+function renderLaporan() {
+  const all = state.laporan || [];
+  const berjalanCount = all.filter((l) => l.status !== 'Selesai').length;
+  const selesaiCount = all.filter((l) => l.status === 'Selesai').length;
+  const summaryEl = document.getElementById('laporanSummary');
+  if (summaryEl) {
+    summaryEl.textContent = `${berjalanCount} berjalan • ${selesaiCount} selesai`;
+  }
+  const container = document.getElementById('listLaporan');
+  if (container) {
+    container.innerHTML = buildLaporanGroupedHtml(state, { isAdmin: false });
+  }
+  const chatModal = document.getElementById('modalChatLaporan');
+  if (chatModal && chatModal.classList.contains('open') && activeChatLaporanId) {
+    renderChatLaporanBody(activeChatLaporanId);
+  }
 }
 
 function buildPengurusCardHtml(p, isKetua = false) {
@@ -1080,8 +1169,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         status: 'Baru',
       };
 
-      const { error } = await sb.from('laporan').insert(payload);
+      const { data: inserted, error } = await sb.from('laporan').insert(payload).select('id').single();
       if (error) throw error;
+      if (inserted && inserted.id) {
+        saveMyLaporanId(inserted.id);
+      }
 
       pendingLaporanFile = null;
       closeModal('modalLaporan');
@@ -1094,6 +1186,79 @@ document.addEventListener('DOMContentLoaded', async () => {
       submitBtn.textContent = origText;
     }
   });
+
+  const chatFotoInput = document.getElementById('chatLaporanFoto');
+  if (chatFotoInput) {
+    chatFotoInput.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      pendingChatFotoFile = file;
+      const preview = document.getElementById('chatPhotoPreview');
+      const img = document.getElementById('chatPhotoPreviewImg');
+      const nameEl = document.getElementById('chatPhotoPreviewName');
+      if (img) img.src = URL.createObjectURL(file);
+      if (nameEl) nameEl.textContent = file.name;
+      if (preview) preview.style.display = 'flex';
+    });
+  }
+
+  const btnHapusChatPhoto = document.getElementById('btnHapusChatPhoto');
+  if (btnHapusChatPhoto) {
+    btnHapusChatPhoto.addEventListener('click', clearChatFotoPreview);
+  }
+
+  const formChatLaporan = document.getElementById('formChatLaporan');
+  if (formChatLaporan) {
+    formChatLaporan.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const laporanId = Number(document.getElementById('chatLaporanId')?.value || activeChatLaporanId);
+      const item = (state.laporan || []).find((l) => Number(l.id) === laporanId);
+      if (!item || item.status === 'Selesai' || !isMyLaporan(item.id)) return;
+
+      const isiEl = document.getElementById('chatLaporanIsi');
+      const isi = (isiEl?.value || '').trim();
+      if (!isi && !pendingChatFotoFile) {
+        alert('Tulis pesan atau lampirkan foto terlebih dahulu.');
+        return;
+      }
+
+      const btn = document.getElementById('btnKirimChatLaporan');
+      const origText = btn ? btn.textContent : 'Kirim Pesan';
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = pendingChatFotoFile ? 'Mengunggah...' : 'Mengirim...';
+      }
+
+      try {
+        let fotoUrl = '';
+        if (pendingChatFotoFile) {
+          const uploaded = await uploadMedia('laporan', pendingChatFotoFile);
+          fotoUrl = uploaded.url;
+        }
+        const { error } = await sb.from('laporan_pesan').insert({
+          laporan_id: item.id,
+          pengirim_role: 'warga',
+          pengirim_nama: item.pelapor || 'Warga',
+          isi,
+          foto_url: fotoUrl,
+        });
+        if (error) throw error;
+
+        if (isiEl) isiEl.value = '';
+        clearChatFotoPreview();
+        await refreshPublicData();
+        renderChatLaporanBody(item.id);
+        showToast('Pesan berhasil dikirim.');
+      } catch (err) {
+        alert('Gagal mengirim pesan: ' + (err.message || 'Terjadi kesalahan.'));
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = origText;
+        }
+      }
+    });
+  }
 
   const initialPage = window.location.hash.replace('#', '');
   navigateTo(initialPage || 'dashboard', false);
@@ -1129,6 +1294,7 @@ function setupRealtimeUpdates() {
     'pengumuman',
     'events',
     'laporan',
+    'laporan_pesan',
     'ronda',
     'pengurus',
     'kontak_darurat',
