@@ -1117,9 +1117,26 @@ document.addEventListener('DOMContentLoaded', async () => {
     const submitBtn = e.target.querySelector('button[type="submit"]');
     const origText = submitBtn.textContent;
     submitBtn.disabled = true;
-    submitBtn.textContent = 'Mengunggah...';
+    submitBtn.textContent = 'Memeriksa data...';
 
     try {
+      const pemohonVal = document.getElementById('suratPemohon').value.trim();
+      const nikVal = document.getElementById('suratNik').value.trim();
+
+      // Cek apakah kombinasi NIK & nama terdaftar di tabel warga (via RPC server-side)
+      const { data: isRegistered, error: verifyErr } = await sb.rpc('cek_warga_nik_nama', {
+        p_nik: nikVal,
+        p_nama: pemohonVal,
+      });
+      if (verifyErr) {
+        throw new Error('Gagal memverifikasi data warga: ' + (verifyErr.message || 'Periksa koneksi Supabase.'));
+      }
+      if (!isRegistered) {
+        alert('Pengajuan gagal: Nama dan NIK tidak ditemukan di daftar warga RT 01 RW 06. Pastikan ejaan nama sesuai KTP/KK atau hubungi pengurus RT jika data belum terdaftar.');
+        return;
+      }
+
+      submitBtn.textContent = 'Mengunggah...';
       const uploadedKtp = await uploadMedia('surat-ktp', pendingSuratKtpFile);
       const { data: nomorOtomatis, error: errNomor } = await sb.rpc('get_next_nomor_surat');
       if (errNomor || !nomorOtomatis) {
@@ -1129,8 +1146,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       const payload = {
         nomor: nomorOtomatis,
         tanggal: getTodayLocalISO(),
-        pemohon: document.getElementById('suratPemohon').value.trim(),
-        nik: document.getElementById('suratNik').value.trim(),
+        pemohon: pemohonVal,
+        nik: nikVal,
         jenis: document.getElementById('suratJenis').value,
         alamat: document.getElementById('suratAlamat').value.trim(),
         keperluan: document.getElementById('suratKeperluan').value.trim(),
