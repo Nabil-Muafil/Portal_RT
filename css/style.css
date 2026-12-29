@@ -418,7 +418,8 @@ button, input, select, textarea {
   transform: scale(0.94);
 }
 
-.menu-toggle svg {
+.menu-toggle svg,
+#sidebarCloseBtn svg {
   transition: transform 0.25s ease;
 }
 
@@ -428,7 +429,8 @@ button, input, select, textarea {
   color: var(--primary);
 }
 
-.menu-toggle.is-open svg {
+.menu-toggle.is-open svg,
+#sidebarCloseBtn.is-open svg {
   transform: rotate(90deg);
 }
 

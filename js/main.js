@@ -71,7 +71,9 @@ function navigateTo(page, updateHash = true) {
   document.getElementById('sidebar').classList.remove('open');
   document.getElementById('sidebarOverlay').classList.remove('open');
   const mt = document.getElementById('menuToggle');
+  const sc = document.getElementById('sidebarCloseBtn');
   if (mt) mt.classList.remove('is-open');
+  if (sc) sc.classList.remove('is-open');
   renderAll();
 }
 
@@ -759,11 +761,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   const sidebarEl = document.getElementById('sidebar');
   const overlayEl = document.getElementById('sidebarOverlay');
   const menuToggleBtn = document.getElementById('menuToggle');
+  const sidebarCloseBtn = document.getElementById('sidebarCloseBtn');
 
   function setSidebarOpen(isOpen) {
     sidebarEl.classList.toggle('open', isOpen);
     overlayEl.classList.toggle('open', isOpen);
     menuToggleBtn.classList.toggle('is-open', isOpen);
+    sidebarCloseBtn.classList.toggle('is-open', isOpen);
     menuToggleBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
   }
 
@@ -771,7 +775,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     setSidebarOpen(!sidebarEl.classList.contains('open'));
   });
   overlayEl.addEventListener('click', () => setSidebarOpen(false));
-  document.getElementById('sidebarCloseBtn').addEventListener('click', () => setSidebarOpen(false));
+  sidebarCloseBtn.addEventListener('click', () => setSidebarOpen(false));
 
   // Swipe ke kiri untuk menutup sidebar di HP
   let touchStartX = 0;
