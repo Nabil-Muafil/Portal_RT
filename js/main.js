@@ -769,7 +769,7 @@ function buildSuratHtml(s) {
         <div>Jombang, ${formatTanggalPanjang(s.tanggal)}</div>
         <div>Ketua RT 01 RW 06</div>
         <div style="height:64px;"></div>
-        <div><strong><u>Budi Santoso</u></strong></div>
+        <div><strong><u>${escapeHtml(getKetuaRtName(state))}</u></strong></div>
       </div>
     </div>
   `;

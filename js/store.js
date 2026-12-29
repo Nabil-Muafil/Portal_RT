@@ -781,6 +781,12 @@ function getHubunganLabel(warga, allWarga) {
   return warga.hubungan;
 }
 
+function getKetuaRtName(state) {
+  const list = (state && state.pengurus) || [];
+  const ketua = list.find((p) => /ketua\s*rt/i.test(p.jabatan || ''));
+  return ketua && ketua.nama ? ketua.nama : '........................';
+}
+
 function getSaldoKas(state) {
   let masuk = 0;
   let keluar = 0;

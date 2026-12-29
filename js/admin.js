@@ -283,6 +283,7 @@ function renderSurat() {
       <td>
         <div style="display:flex; gap:0.35rem; flex-wrap:wrap;">
           ${s.ktp_url ? `<button class="btn btn-outline btn-sm" onclick="previewLampiran('${escapeHtml(s.ktp_url)}', 'ktp-${escapeHtml(s.nik)}.jpg', 'Foto KTP Pemohon')">Lihat KTP</button>` : ''}
+          <button class="btn btn-outline btn-sm" onclick="editNomorSurat(${s.id})">Edit Nomor</button>
           <button class="btn btn-outline btn-sm" onclick="previewSurat(${s.id})">Cetak</button>
           <button class="btn btn-danger-outline btn-sm" onclick="deleteSurat(${s.id})">Hapus</button>
         </div>
@@ -937,6 +938,14 @@ window.editRonda = function (hari) {
   openModal('modalRonda');
 };
 
+window.editNomorSurat = function (id) {
+  const s = (state.surat || []).find((item) => item.id === id);
+  if (!s) return;
+  document.getElementById('editNomorSuratId').value = s.id;
+  document.getElementById('inputEditNomorSurat').value = s.nomor || '';
+  openModal('modalEditNomorSurat');
+};
+
 window.updateStatusSurat = async function (id, status) {
   try {
     const { error } = await sb.from('surat').update({ status }).eq('id', id);
@@ -1069,7 +1078,7 @@ window.previewSurat = function (id) {
         <div>Jombang, ${formatTanggalPanjang(s.tanggal)}</div>
         <div>Ketua RT 01 RW 06</div>
         <div style="height:64px;"></div>
-        <div><strong><u>Budi Santoso</u></strong></div>
+        <div><strong><u>${escapeHtml(getKetuaRtName(state))}</u></strong></div>
       </div>
     </div>
   `;
@@ -1606,25 +1615,19 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  document.getElementById('btnAturNomorSurat').addEventListener('click', () => {
-    document.getElementById('inputNomorAwalSurat').value = state.suratNextNumber || 1;
-    openModal('modalNomorSurat');
-  });
-
-  document.getElementById('formNomorSurat').addEventListener('submit', async (e) => {
+  document.getElementById('formEditNomorSurat').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const val = Number(document.getElementById('inputNomorAwalSurat').value);
-    if (val < 1) return;
+    const id = Number(document.getElementById('editNomorSuratId').value);
+    const nomor = document.getElementById('inputEditNomorSurat').value.trim();
+    if (!nomor) return;
     try {
-      const { error } = await sb
-        .from('pengaturan')
-        .upsert({ key: 'surat_next_number', value: String(val) }, { onConflict: 'key' });
+      const { error } = await sb.from('surat').update({ nomor }).eq('id', id);
       if (error) throw error;
-      closeModal('modalNomorSurat');
+      closeModal('modalEditNomorSurat');
       await refreshAdminData();
-      showToast(`Nomor urut surat berikutnya diatur ke ${String(val).padStart(3, '0')}.`);
+      showToast(`Nomor surat berhasil diubah menjadi ${nomor}.`);
     } catch (err) {
-      alert('Gagal menyimpan nomor awal surat: ' + (err.message || 'Terjadi kesalahan.'));
+      alert('Gagal mengubah nomor surat: ' + (err.message || 'Terjadi kesalahan.'));
     }
   });
 
@@ -2143,10 +2146,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('formSurat').addEventListener('submit', async (e) => {
     e.preventDefault();
     try {
-      const alloc = await allocateNextSuratNomor(state.suratNextNumber || 1);
-      state.suratNextNumber = alloc.nextSeq;
+      const { data: nomorOtomatis, error: errNomor } = await sb.rpc('get_next_nomor_surat');
+      if (errNomor || !nomorOtomatis) {
+        throw errNomor || new Error('Gagal membuat nomor surat otomatis.');
+      }
+
       const payload = {
-        nomor: alloc.nomor,
+        nomor: nomorOtomatis,
         tanggal: getTodayLocalISO(),
         pemohon: document.getElementById('suratPemohon').value.trim(),
         nik: document.getElementById('suratNik').value.trim(),
@@ -2160,7 +2166,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (error) throw error;
       closeModal('modalSurat');
       await refreshAdminData();
-      showToast(`Surat ${alloc.nomor} berhasil dibuat.`);
+      showToast(`Surat ${nomorOtomatis} berhasil dibuat.`);
     } catch (err) {
       alert('Gagal membuat surat: ' + (err.message || 'Terjadi kesalahan.'));
     }
