@@ -49,7 +49,44 @@ function updateBadges() {
   document.getElementById('badgeLaporan').textContent = state.laporan.filter((l) => l.status !== 'Selesai').length;
 }
 
+function getGreetingText(date = new Date()) {
+  const hour = date.getHours();
+  if (hour >= 4 && hour <= 10) return 'Selamat pagi';
+  if (hour >= 11 && hour <= 14) return 'Selamat siang';
+  if (hour >= 15 && hour <= 17) return 'Selamat sore';
+  return 'Selamat malam';
+}
+
+function formatHariTanggalIndo(date = new Date()) {
+  return new Intl.DateTimeFormat('id-ID', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(date);
+}
+
+function renderAdminGreeting() {
+  const el = document.getElementById('adminGreetingBanner');
+  if (!el) return;
+  const now = new Date();
+  const jabatan = currentSession?.jabatan ? String(currentSession.jabatan).trim() : '';
+  const nama = currentSession?.nama ? String(currentSession.nama).trim() : 'Admin RT 01';
+  const sapaanTarget = jabatan ? `${escapeHtml(jabatan)} — ${escapeHtml(nama)}` : escapeHtml(nama);
+  const pendingSurat = state.surat.filter((s) => s.status !== 'Selesai').length;
+  const openLaporan = state.laporan.filter((l) => l.status !== 'Selesai').length;
+  const ringkasan = (pendingSurat === 0 && openLaporan === 0)
+    ? 'Semua surat & aduan sudah beres'
+    : `${pendingSurat} surat menunggu diproses • ${openLaporan} aduan belum selesai`;
+
+  el.innerHTML = `
+    <div class="greeting-title">${getGreetingText(now)}, ${sapaanTarget}</div>
+    <div class="greeting-sub">${formatHariTanggalIndo(now)} • ${ringkasan}</div>
+  `;
+}
+
 function renderDashboard() {
+  renderAdminGreeting();
   const kkList = getUniqueKKList(state);
   const { saldo } = getSaldoKas(state);
   const pendingSurat = state.surat.filter((s) => s.status !== 'Selesai').length;
@@ -1412,6 +1449,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     };
     setSession(currentSession);
     document.getElementById('adminSessionBadge').textContent = `${currentSession.nama} (${currentSession.jabatan})`;
+    renderAdminGreeting();
   } catch (err) {
     clearSession();
     window.location.href = 'login.html';

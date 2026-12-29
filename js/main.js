@@ -87,7 +87,35 @@ function updateBadges() {
   document.getElementById('badgeLaporan').textContent = openLaporan;
 }
 
+function getGreetingText(date = new Date()) {
+  const hour = date.getHours();
+  if (hour >= 4 && hour <= 10) return 'Selamat pagi';
+  if (hour >= 11 && hour <= 14) return 'Selamat siang';
+  if (hour >= 15 && hour <= 17) return 'Selamat sore';
+  return 'Selamat malam';
+}
+
+function formatHariTanggalIndo(date = new Date()) {
+  return new Intl.DateTimeFormat('id-ID', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(date);
+}
+
+function renderGreeting() {
+  const el = document.getElementById('greetingBanner');
+  if (!el) return;
+  const now = new Date();
+  el.innerHTML = `
+    <div class="greeting-title">${getGreetingText(now)}, Warga RT 01</div>
+    <div class="greeting-sub">${formatHariTanggalIndo(now)} • Portal Informasi RT 01 RW 06 Kelurahan Tunggorono</div>
+  `;
+}
+
 function renderDashboard() {
+  renderGreeting();
   const kkList = getUniqueKKList(state);
   const { saldo } = getSaldoKas(state);
   const mySurat = getMySuratHistory();
