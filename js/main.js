@@ -7,6 +7,10 @@ const PAGE_META = {
     title: 'Direktori Warga',
     subtitle: 'Daftar penduduk RT 01 RW 06 Kelurahan Tunggorono',
   },
+  'daftar-warga': {
+    title: 'Daftar Warga Baru',
+    subtitle: 'Formulir pendaftaran warga baru RT 01 RW 06 Kelurahan Tunggorono',
+  },
   keuangan: {
     title: 'Transparansi Kas RT',
     subtitle: 'Laporan pemasukan dan pengeluaran buku kas RT 01 RW 06',
@@ -1268,6 +1272,178 @@ document.addEventListener('DOMContentLoaded', async () => {
       submitBtn.textContent = origText;
     }
   });
+
+  const formDaftarWarga = document.getElementById('formDaftarWarga');
+  const DRAFT_WARGA_KEY = 'rt01_rw06_draft_daftar_warga_v1';
+  if (formDaftarWarga) {
+    const draftInfoEl = document.getElementById('daftarDraftInfo');
+    const btnSimpanDraft = document.getElementById('btnSimpanDraftWarga');
+
+    const updateDraftInfo = (savedAt) => {
+      if (!draftInfoEl) return;
+      if (!savedAt) {
+        draftInfoEl.style.display = 'none';
+        draftInfoEl.textContent = '';
+        return;
+      }
+      draftInfoEl.style.display = 'block';
+      draftInfoEl.textContent = `Draft tersimpan di perangkat ini • ${formatChatWaktu(savedAt)}`;
+    };
+
+    const readFormValues = () => ({
+      nama: document.getElementById('daftarNama').value.trim(),
+      nik: document.getElementById('daftarNik').value.trim(),
+      kk: document.getElementById('daftarKk').value.trim(),
+      hp: document.getElementById('daftarHp').value.trim(),
+      alamat: document.getElementById('daftarAlamat').value.trim(),
+      gender: document.getElementById('daftarGender').value,
+      hubungan: document.getElementById('daftarHubungan').value,
+      status_tinggal: document.getElementById('daftarStatus').value,
+    });
+
+    const loadDraftWarga = () => {
+      try {
+        const raw = localStorage.getItem(DRAFT_WARGA_KEY);
+        if (!raw) return;
+        const draft = JSON.parse(raw);
+        if (!draft || typeof draft !== 'object') return;
+        if (draft.nama) document.getElementById('daftarNama').value = draft.nama;
+        if (draft.nik) document.getElementById('daftarNik').value = draft.nik;
+        if (draft.kk) document.getElementById('daftarKk').value = draft.kk;
+        if (draft.hp) document.getElementById('daftarHp').value = draft.hp;
+        if (draft.alamat) document.getElementById('daftarAlamat').value = draft.alamat;
+        if (draft.gender) document.getElementById('daftarGender').value = draft.gender;
+        if (draft.hubungan) document.getElementById('daftarHubungan').value = draft.hubungan;
+        if (draft.status_tinggal) document.getElementById('daftarStatus').value = draft.status_tinggal;
+        updateDraftInfo(draft.savedAt);
+      } catch (e) {
+        console.warn('Gagal memuat draft pendaftaran warga:', e);
+      }
+    };
+
+    const clearDraftWarga = () => {
+      localStorage.removeItem(DRAFT_WARGA_KEY);
+      updateDraftInfo(null);
+    };
+
+    ['daftarNik', 'daftarKk', 'daftarHp', 'suratNik'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('input', () => {
+        const cleaned = el.value.replace(/\D/g, '');
+        if (el.value !== cleaned) el.value = cleaned;
+      });
+    });
+
+    loadDraftWarga();
+
+    if (btnSimpanDraft) {
+      btnSimpanDraft.addEventListener('click', () => {
+        const values = readFormValues();
+        const hasAny = Object.values(values).some((v) => String(v || '').trim() !== '');
+        if (!hasAny) {
+          showToast('Isi minimal satu kolom sebelum menyimpan draft.');
+          return;
+        }
+        const savedAt = new Date().toISOString();
+        localStorage.setItem(DRAFT_WARGA_KEY, JSON.stringify({ ...values, savedAt }));
+        updateDraftInfo(savedAt);
+        showToast('Draft pendaftaran warga disimpan di perangkat ini.');
+      });
+    }
+
+    const btnResetWarga = document.getElementById('btnResetDaftarWarga');
+    const btnConfirmResetWarga = document.getElementById('btnConfirmResetWarga');
+    if (btnResetWarga) {
+      btnResetWarga.addEventListener('click', () => {
+        const values = readFormValues();
+        const hasAny = Object.values(values).some((v) => String(v || '').trim() !== '');
+        const hasDraft = Boolean(localStorage.getItem(DRAFT_WARGA_KEY));
+        if (!hasAny && !hasDraft) {
+          showToast('Formulir sudah kosong.');
+          return;
+        }
+        openModal('modalConfirmResetWarga');
+      });
+    }
+    if (btnConfirmResetWarga) {
+      btnConfirmResetWarga.addEventListener('click', () => {
+        formDaftarWarga.reset();
+        clearDraftWarga();
+        const successBox = document.getElementById('daftarWargaSuccess');
+        if (successBox) successBox.style.display = 'none';
+        closeModal('modalConfirmResetWarga');
+        showToast('Formulir dan draft berhasil direset.');
+      });
+    }
+
+    formDaftarWarga.addEventListener('reset', () => {
+      clearDraftWarga();
+      const successBox = document.getElementById('daftarWargaSuccess');
+      if (successBox) successBox.style.display = 'none';
+    });
+
+    formDaftarWarga.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (typeof sb === 'undefined') {
+        showSuratAlert({
+          title: 'Koneksi Server Terputus',
+          message: 'Portal belum terhubung ke server Supabase. Silakan muat ulang halaman dan coba lagi.',
+        });
+        return;
+      }
+
+      const { nama, nik, kk, hp, alamat, gender, hubungan, status_tinggal } = readFormValues();
+
+      if (!/^\d{16}$/.test(nik) || !/^\d{16}$/.test(kk)) {
+        showSuratAlert({
+          title: 'Format NIK / No. KK Belum Sesuai',
+          message: 'NIK dan No. KK wajib terdiri dari tepat 16 digit angka.',
+          tips: ['Pastikan tidak ada spasi atau tanda baca pada NIK dan No. KK'],
+        });
+        return;
+      }
+
+      const btn = document.getElementById('btnKirimDaftarWarga');
+      const origText = btn ? btn.textContent : 'Kirim Pendaftaran';
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Mengirim...';
+      }
+
+      try {
+        const { error } = await sb.from('pendaftaran_warga').insert({
+          nama,
+          nik,
+          kk,
+          hp,
+          alamat,
+          gender,
+          hubungan,
+          status_tinggal,
+          status: 'Menunggu',
+        });
+        if (error) throw error;
+
+        formDaftarWarga.reset();
+        clearDraftWarga();
+        const successBox = document.getElementById('daftarWargaSuccess');
+        if (successBox) successBox.style.display = 'block';
+        showToast('Pendaftaran warga baru berhasil dikirim untuk diverifikasi.');
+      } catch (err) {
+        showSuratAlert({
+          title: 'Pendaftaran Gagal Dikirim',
+          message: err.message || 'Terjadi kesalahan saat mengirim formulir. Silakan coba lagi.',
+          showContact: true,
+        });
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = origText;
+        }
+      }
+    });
+  }
 
   const chatFotoInput = document.getElementById('chatLaporanFoto');
   if (chatFotoInput) {

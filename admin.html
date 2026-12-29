@@ -70,6 +70,11 @@
           <span>Kelola Data Warga</span>
           <span class="nav-badge" id="badgeWarga">0</span>
         </button>
+        <button class="nav-item" data-page="pendaftaran-warga">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/></svg>
+          <span>Verifikasi Warga</span>
+          <span class="nav-badge" id="badgePendaftaranWarga">0</span>
+        </button>
         <button class="nav-item" data-page="laporan">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
           <span>Tindak Lanjut Aduan</span>
@@ -437,6 +442,36 @@
           </div>
         </section>
 
+        <!-- 7B. VERIFIKASI WARGA BARU -->
+        <section class="page-section" id="page-pendaftaran-warga">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Antrean Verifikasi Warga Baru</div>
+                <div class="card-subtitle" id="pendaftaranWargaSummary">Periksa data pendaftar sebelum dimasukkan ke database warga resmi</div>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Nama & NIK</th>
+                      <th>No. KK</th>
+                      <th>L/P</th>
+                      <th>Alamat / Blok</th>
+                      <th>No. HP</th>
+                      <th>Status</th>
+                      <th>Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbodyPendaftaranWarga"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <!-- 8. KELOLA AKUN ADMIN -->
         <section class="page-section" id="page-admins">
           <div class="card">
@@ -578,11 +613,11 @@
             </div>
             <div class="form-group">
               <label for="wargaNik">NIK (16 Digit) *</label>
-              <input type="text" id="wargaNik" class="input-control" maxlength="16" autocomplete="off" required />
+              <input type="text" id="wargaNik" class="input-control" inputmode="numeric" pattern="[0-9]{16}" maxlength="16" autocomplete="off" required />
             </div>
             <div class="form-group">
               <label for="wargaKk">Nomor KK *</label>
-              <input type="text" id="wargaKk" class="input-control" maxlength="16" autocomplete="off" required />
+              <input type="text" id="wargaKk" class="input-control" inputmode="numeric" pattern="[0-9]{16}" maxlength="16" autocomplete="off" required />
             </div>
             <div class="form-group">
               <label for="wargaHubungan">Hubungan Keluarga</label>
@@ -609,7 +644,7 @@
             </div>
             <div class="form-group">
               <label for="wargaHp">No. HP / WhatsApp</label>
-              <input type="text" id="wargaHp" class="input-control" placeholder="08xxxxxxxxxx" />
+              <input type="text" id="wargaHp" class="input-control" inputmode="numeric" pattern="[0-9]*" maxlength="15" placeholder="08xxxxxxxxxx" />
             </div>
             <div class="form-group full">
               <label for="wargaAlamat">Alamat / Blok Rumah *</label>
@@ -837,7 +872,7 @@
             </div>
             <div class="form-group">
               <label for="suratNik">NIK Pemohon *</label>
-              <input type="text" id="suratNik" class="input-control" maxlength="16" required />
+              <input type="text" id="suratNik" class="input-control" inputmode="numeric" pattern="[0-9]{16}" maxlength="16" required />
             </div>
             <div class="form-group">
               <label for="suratJenis">Jenis Surat *</label>
@@ -1047,7 +1082,7 @@
             </div>
             <div class="form-group full">
               <label for="pengurusHp">No. HP / WhatsApp *</label>
-              <input type="text" id="pengurusHp" class="input-control" placeholder="08xxxxxxxxxx" required />
+              <input type="text" id="pengurusHp" class="input-control" inputmode="numeric" pattern="[0-9]+" maxlength="15" placeholder="08xxxxxxxxxx" required />
             </div>
             <div class="form-group full">
               <label for="pengurusTugas">Tugas / Bidang *</label>
@@ -1309,6 +1344,46 @@
     </div>
   </div>
 
+  <!-- MODAL SETUJUI PENDAFTARAN WARGA BARU -->
+  <div class="modal-backdrop" id="modalSetujuiWarga">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Setujui Pendaftaran Warga Baru</h3>
+        <button class="modal-close" data-close="modalSetujuiWarga">&times;</button>
+      </div>
+      <form id="formSetujuiWarga">
+        <div class="modal-body">
+          <input type="hidden" id="setujuiWargaId" />
+          <div id="setujuiWargaInfo" style="margin-bottom:0.9rem; padding:0.75rem 0.9rem; background:var(--surface-muted); border:1px solid var(--border); border-radius:var(--radius-sm); font-size:0.86rem; line-height:1.5;"></div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="setujuiWargaHubungan">Hubungan Keluarga *</label>
+              <select id="setujuiWargaHubungan" class="select-control" required>
+                <option value="Kepala Keluarga">Kepala Keluarga</option>
+                <option value="Istri">Istri</option>
+                <option value="Suami">Suami</option>
+                <option value="Anak">Anak</option>
+                <option value="Orang Tua">Orang Tua</option>
+                <option value="Lainnya">Lainnya</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="setujuiWargaStatus">Status Tinggal *</label>
+              <select id="setujuiWargaStatus" class="select-control" required>
+                <option value="Tetap">Tetap</option>
+                <option value="Kontrak">Kontrak</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close="modalSetujuiWarga">Batal</button>
+          <button type="submit" class="btn btn-primary" id="btnKonfirmasiSetujuiWarga">Setujui & Masukkan Data</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div class="toast-container" id="toastContainer"></div>
 
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
@@ -1316,7 +1391,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/supabase.js?v=20261229c"></script>
   <script src="js/theme.js"></script>
-  <script src="js/store.js?v=20261229d"></script>
-  <script src="js/admin.js?v=20261229f"></script>
+  <script src="js/store.js?v=20261229h"></script>
+  <script src="js/admin.js?v=20261229i"></script>
 </body>
 </html>

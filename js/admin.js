@@ -7,6 +7,7 @@ const ADMIN_META = {
   ronda: { title: 'Atur Jadwal Ronda', subtitle: 'Kelola daftar petugas Siskamling Senin sampai Minggu' },
   surat: { title: 'Surat Menyurat', subtitle: 'Proses permohonan surat warga, ubah status, dan cetak surat' },
   warga: { title: 'Kelola Data Warga', subtitle: 'Tambah, edit, hapus, dan ekspor database warga RT 01 RW 06' },
+  'pendaftaran-warga': { title: 'Verifikasi Warga Baru', subtitle: 'Periksa, setujui, atau tolak pendaftaran warga baru dari Portal Warga' },
   laporan: { title: 'Tindak Lanjut Aduan', subtitle: 'Kelola aspirasi dan laporan lingkungan dari warga' },
   inventaris: { title: 'Kelola Data Inventaris', subtitle: 'Catat, ubah, dan pantau kondisi aset barang milik RT 01 RW 06' },
   kematian: { title: 'Rukun Kematian', subtitle: 'Kelola data warga yang meninggal dunia beserta lokasi pemakaman' },
@@ -45,6 +46,10 @@ function navigateTo(page, updateHash = true) {
 
 function updateBadges() {
   document.getElementById('badgeWarga').textContent = state.warga.length;
+  const badgePend = document.getElementById('badgePendaftaranWarga');
+  if (badgePend) {
+    badgePend.textContent = (state.pendaftaranWarga || []).filter((p) => p.status === 'Menunggu').length;
+  }
   document.getElementById('badgeSurat').textContent = state.surat.filter((s) => s.status !== 'Selesai').length;
   document.getElementById('badgeLaporan').textContent = state.laporan.filter((l) => l.status !== 'Selesai').length;
 }
@@ -625,6 +630,95 @@ function renderPengurusDanKontak() {
   `).join('') || '<div class="empty-state">Belum ada kontak penting.</div>';
 }
 
+function renderPendaftaranWarga() {
+  const tbody = document.getElementById('tbodyPendaftaranWarga');
+  if (!tbody) return;
+  const list = state.pendaftaranWarga || [];
+  const menunggu = list.filter((p) => p.status === 'Menunggu').length;
+  const summaryEl = document.getElementById('pendaftaranWargaSummary');
+  if (summaryEl) {
+    summaryEl.textContent = `${menunggu} menunggu verifikasi • ${list.length} total pendaftaran`;
+  }
+
+  tbody.innerHTML = list.map((p) => {
+    const badgeCls = p.status === 'Disetujui'
+      ? 'badge-success'
+      : p.status === 'Ditolak'
+        ? 'badge-danger'
+        : 'badge-warning';
+    const actions = p.status === 'Menunggu'
+      ? `
+        <button class="btn btn-primary btn-sm" onclick="openSetujuiWarga(${p.id})">Setujui</button>
+        <button class="btn btn-outline btn-sm" onclick="tolakPendaftaranWarga(${p.id})">Tolak</button>
+      `
+      : `<button class="btn btn-danger-outline btn-sm" onclick="deletePendaftaranWarga(${p.id})">Hapus</button>`;
+
+    return `
+      <tr>
+        <td>
+          <div style="font-weight:700;">${escapeHtml(p.nama)}</div>
+          <div style="font-size:0.78rem; color:var(--text-muted);">NIK: ${escapeHtml(p.nik)}</div>
+        </td>
+        <td>
+          <div><code>${escapeHtml(p.kk)}</code></div>
+          <div style="font-size:0.78rem; color:var(--text-muted);">${escapeHtml(p.hubungan || 'Kepala Keluarga')} • ${escapeHtml(p.status_tinggal || 'Tetap')}</div>
+        </td>
+        <td>${p.gender === 'Laki-laki' ? 'L' : 'P'}</td>
+        <td>${escapeHtml(p.alamat)}</td>
+        <td>${escapeHtml(p.hp || '-')}</td>
+        <td><span class="badge ${badgeCls}">${escapeHtml(p.status)}</span></td>
+        <td><div style="display:flex; gap:0.35rem; flex-wrap:wrap;">${actions}</div></td>
+      </tr>
+    `;
+  }).join('') || '<tr><td colspan="7" class="empty-state">Belum ada pendaftaran warga baru.</td></tr>';
+}
+
+window.openSetujuiWarga = function (id) {
+  const item = (state.pendaftaranWarga || []).find((p) => Number(p.id) === Number(id));
+  if (!item) return;
+  document.getElementById('setujuiWargaId').value = item.id;
+  document.getElementById('setujuiWargaInfo').innerHTML = `
+    <div><strong>${escapeHtml(item.nama)}</strong> (${escapeHtml(item.gender)})</div>
+    <div>NIK: <code>${escapeHtml(item.nik)}</code> • No. KK: <code>${escapeHtml(item.kk)}</code></div>
+    <div>Alamat: ${escapeHtml(item.alamat)} • HP: ${escapeHtml(item.hp || '-')}</div>
+    <div>Isian pendaftar: <strong>${escapeHtml(item.hubungan || 'Kepala Keluarga')}</strong> • <strong>${escapeHtml(item.status_tinggal || 'Tetap')}</strong></div>
+  `;
+  document.getElementById('setujuiWargaHubungan').value = item.hubungan || 'Kepala Keluarga';
+  document.getElementById('setujuiWargaStatus').value = item.status_tinggal || 'Tetap';
+  openModal('modalSetujuiWarga');
+};
+
+window.tolakPendaftaranWarga = async function (id) {
+  try {
+    const { error } = await sb.from('pendaftaran_warga').update({ status: 'Ditolak' }).eq('id', id);
+    if (error) throw error;
+    await refreshAdminData();
+    showToast('Pendaftaran warga ditolak.');
+  } catch (err) {
+    alert('Gagal menolak pendaftaran: ' + (err.message || 'Terjadi kesalahan.'));
+  }
+};
+
+window.deletePendaftaranWarga = function (id) {
+  deleteWithUndoSupabase({
+    table: 'pendaftaran_warga',
+    id,
+    label: 'Pendaftaran warga',
+    list: state.pendaftaranWarga,
+    toDbRestore: (p) => ({
+      nama: p.nama,
+      nik: p.nik,
+      kk: p.kk,
+      hp: p.hp,
+      alamat: p.alamat,
+      gender: p.gender,
+      hubungan: p.hubungan || 'Kepala Keluarga',
+      status_tinggal: p.status_tinggal || 'Tetap',
+      status: p.status,
+    }),
+  });
+};
+
 function renderAll() {
   updateBadges();
   renderDashboard();
@@ -633,6 +727,7 @@ function renderAll() {
   renderRonda();
   renderSurat();
   renderWarga();
+  renderPendaftaranWarga();
   renderLaporan();
   renderInventaris();
   renderKematian();
@@ -1499,6 +1594,14 @@ window.deleteAdmin = function (id) {
 
 /* --- INIT --- */
 document.addEventListener('DOMContentLoaded', async () => {
+  ['wargaNik', 'wargaKk', 'wargaHp', 'suratNik', 'pengurusHp'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('input', () => {
+      const cleaned = el.value.replace(/\D/g, '');
+      if (el.value !== cleaned) el.value = cleaned;
+    });
+  });
   document.querySelectorAll('form').forEach((el) => el.setAttribute('autocomplete', 'off'));
   document.querySelectorAll('input').forEach((el) => el.setAttribute('autocomplete', 'one-time-code'));
   enforceNumericInputs(['wargaNik', 'wargaKk', 'wargaHp', 'suratNik', 'pengurusHp']);
@@ -2415,6 +2518,56 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
+  const formSetujuiWarga = document.getElementById('formSetujuiWarga');
+  if (formSetujuiWarga) {
+    formSetujuiWarga.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = Number(document.getElementById('setujuiWargaId').value);
+      const item = (state.pendaftaranWarga || []).find((p) => Number(p.id) === id);
+      if (!item) return;
+
+      const hubungan = document.getElementById('setujuiWargaHubungan').value;
+      const status = document.getElementById('setujuiWargaStatus').value;
+      const btn = document.getElementById('btnKonfirmasiSetujuiWarga');
+      const origText = btn ? btn.textContent : 'Setujui & Masukkan Data';
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Memproses...';
+      }
+
+      try {
+        const { error: insertErr } = await sb.from('warga').insert({
+          nama: item.nama,
+          nik: item.nik,
+          kk: item.kk,
+          hp: item.hp || '',
+          alamat: item.alamat,
+          gender: item.gender,
+          hubungan,
+          status,
+        });
+        if (insertErr) throw insertErr;
+
+        const { error: updateErr } = await sb
+          .from('pendaftaran_warga')
+          .update({ status: 'Disetujui' })
+          .eq('id', item.id);
+        if (updateErr) throw updateErr;
+
+        closeModal('modalSetujuiWarga');
+        await refreshAdminData();
+        showToast(`"${item.nama}" disetujui dan masuk ke database warga.`);
+      } catch (err) {
+        alert('Gagal menyetujui pendaftaran: ' + (err.message || 'Terjadi kesalahan.'));
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = origText;
+        }
+      }
+    });
+  }
+
   document.getElementById('formAdmin').addEventListener('submit', async (e) => {
     e.preventDefault();
     const email = document.getElementById('adminUsername').value.trim().toLowerCase();
@@ -2538,6 +2691,7 @@ function setupAdminRealtimeUpdates() {
     'events',
     'laporan',
     'laporan_pesan',
+    'pendaftaran_warga',
     'ronda',
     'pengurus',
     'kontak_darurat',

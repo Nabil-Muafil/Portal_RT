@@ -24,6 +24,7 @@ function getEmptyState() {
     iuranNominal: IURAN_NOMINAL,
     suratNextNumber: 1,
     warga: [],
+    pendaftaranWarga: [],
     kas: [],
     iuran: {},
     surat: [],
@@ -295,6 +296,7 @@ async function fetchAdminState() {
     inventarisRows,
     kematianRows,
     adminRows,
+    pendaftaranWargaRows,
   ] = await Promise.all([
     safeQuery(() => sb.from('pengaturan').select('*').in('key', ['iuran_nominal', 'surat_next_number']), []),
     safeQuery(() => sb.from('warga').select('*').order('id', { ascending: false }), []),
@@ -311,6 +313,7 @@ async function fetchAdminState() {
     safeQuery(() => sb.from('inventaris').select('*').order('id', { ascending: false }), []),
     safeQuery(() => sb.from('kematian').select('*').order('tanggal', { ascending: false }), []),
     safeQuery(() => sb.from('admin_profiles').select('*').order('id', { ascending: true }), []),
+    safeQuery(() => sb.from('pendaftaran_warga').select('*').order('created_at', { ascending: false }).order('id', { ascending: false }), []),
   ]);
 
   (pengaturanRows || []).forEach((row) => {
@@ -322,6 +325,7 @@ async function fetchAdminState() {
     }
   });
   next.warga = wargaRows.map(mapWargaFromDb);
+  next.pendaftaranWarga = pendaftaranWargaRows || [];
   next.kas = kasRows;
   next.iuran = mapIuranFromRows(iuranRows);
   next.surat = suratRows;
