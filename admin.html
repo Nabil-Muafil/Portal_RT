@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=10" />
+  <link rel="stylesheet" href="css/style.css?v=14" />
   <script>try{var t=localStorage.getItem('rt01_theme_v1')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 </head>
 <body>
@@ -84,6 +84,11 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg>
           <span>Arsip Acara</span>
         </button>
+        <button class="nav-item" data-page="polling">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          <span>Kelola Polling</span>
+          <span class="nav-live-dot" id="navAdminPollingLiveDot" style="display:none;" title="Polling sedang berlangsung">LIVE</span>
+        </button>
 
         <div class="nav-section-label">Lingkungan & Sosial</div>
         <button class="nav-item" data-page="ronda">
@@ -103,6 +108,12 @@
         <button class="nav-item" data-page="admins">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
           <span>Kelola Akun Admin</span>
+        </button>
+
+        <div class="nav-section-label">Bantuan &amp; Lainnya</div>
+        <button class="nav-item" data-page="faq">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <span>Kelola FAQ</span>
         </button>
       </nav>
 
@@ -361,6 +372,51 @@
             </div>
             <div class="card-body">
               <div class="feed-list" id="listArsipEvents"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3D. KELOLA FAQ -->
+        <section class="page-section" id="page-faq">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Kelola Panduan &amp; FAQ Warga</div>
+                <div class="card-subtitle">Atur pertanyaan yang sering diajukan agar tampil di Portal Warga</div>
+              </div>
+              <button class="btn btn-primary" id="btnTambahFaq">+ Tambah FAQ</button>
+            </div>
+            <div class="card-body">
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th style="width:64px;">Urutan</th>
+                      <th>Pertanyaan &amp; Jawaban</th>
+                      <th>Kategori</th>
+                      <th>Status</th>
+                      <th>Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbodyFaq"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3E. KELOLA POLLING WARGA -->
+        <section class="page-section" id="page-polling">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Kelola Polling Warga</div>
+                <div class="card-subtitle">Buat voting terbuka untuk keputusan bersama RT 01 RW 06</div>
+              </div>
+              <button class="btn btn-primary" id="btnTambahPolling">+ Buat Polling</button>
+            </div>
+            <div class="card-body">
+              <div class="polling-list" id="listAdminPolling"></div>
             </div>
           </div>
         </section>
@@ -1434,6 +1490,111 @@
     </div>
   </div>
 
+  <!-- MODAL FAQ -->
+  <div class="modal-backdrop" id="modalFaq">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modalFaqTitle">Tambah FAQ</h3>
+        <button class="modal-close" data-close="modalFaq">&times;</button>
+      </div>
+      <form id="formFaq" autocomplete="off">
+        <div class="modal-body">
+          <input type="hidden" id="faqId" />
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="faqKategori">Kategori</label>
+              <select id="faqKategori" class="select-control">
+                <option value="Surat & Administrasi">Surat &amp; Administrasi</option>
+                <option value="Iuran & Kas">Iuran &amp; Kas</option>
+                <option value="Warga Baru">Warga Baru</option>
+                <option value="Ronda & Lingkungan">Ronda &amp; Lingkungan</option>
+                <option value="Umum">Umum</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="faqUrutan">Urutan Tampil</label>
+              <input type="number" id="faqUrutan" class="input-control" min="0" value="0" />
+            </div>
+            <div class="form-group full">
+              <label for="faqPertanyaan">Pertanyaan *</label>
+              <input type="text" id="faqPertanyaan" class="input-control" placeholder="Contoh: Bagaimana cara mengajukan surat pengantar RT?" required />
+            </div>
+            <div class="form-group full">
+              <label for="faqJawaban">Jawaban *</label>
+              <textarea id="faqJawaban" class="textarea-control" rows="4" placeholder="Tulis penjelasan singkat dan jelas..." required></textarea>
+            </div>
+            <div class="form-group full">
+              <label style="display:flex; align-items:center; gap:0.5rem; cursor:pointer; font-weight:600;">
+                <input type="checkbox" id="faqAktif" checked />
+                <span>Tampilkan di Portal Warga</span>
+              </label>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close="modalFaq">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan FAQ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL POLLING -->
+  <div class="modal-backdrop" id="modalPolling">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Buat Polling Warga</h3>
+        <button class="modal-close" data-close="modalPolling">&times;</button>
+      </div>
+      <form id="formPolling" autocomplete="off">
+        <div class="modal-body">
+          <div class="form-grid">
+            <div class="form-group full">
+              <label for="pollingJudul">Pertanyaan / Judul Polling *</label>
+              <input type="text" id="pollingJudul" class="input-control" placeholder="Contoh: Pilih tanggal kerja bakti bulan depan" required />
+            </div>
+            <div class="form-group full">
+              <label for="pollingDeskripsi">Keterangan Singkat (Opsional)</label>
+              <textarea id="pollingDeskripsi" class="textarea-control" rows="2" placeholder="Tambahkan detail waktu atau catatan bila perlu..."></textarea>
+            </div>
+            <div class="form-group">
+              <label for="pollingMulai">Dibuka Otomatis (Opsional)</label>
+              <input type="datetime-local" id="pollingMulai" class="input-control" />
+            </div>
+            <div class="form-group">
+              <label for="pollingSelesai">Ditutup Otomatis (Opsional)</label>
+              <input type="datetime-local" id="pollingSelesai" class="input-control" />
+            </div>
+            <div class="form-group full">
+              <label for="pollingOpsi1">Pilihan 1 *</label>
+              <input type="text" id="pollingOpsi1" class="input-control" placeholder="Contoh: Minggu, 10 Januari 2027" required />
+            </div>
+            <div class="form-group full">
+              <label for="pollingOpsi2">Pilihan 2 *</label>
+              <input type="text" id="pollingOpsi2" class="input-control" placeholder="Contoh: Minggu, 17 Januari 2027" required />
+            </div>
+            <div class="form-group full">
+              <label for="pollingOpsi3">Pilihan 3 (Opsional)</label>
+              <input type="text" id="pollingOpsi3" class="input-control" placeholder="Kosongkan jika tidak perlu" />
+            </div>
+            <div class="form-group full">
+              <label for="pollingOpsi4">Pilihan 4 (Opsional)</label>
+              <input type="text" id="pollingOpsi4" class="input-control" placeholder="Kosongkan jika tidak perlu" />
+            </div>
+            <div class="form-group full">
+              <label for="pollingOpsi5">Pilihan 5 (Opsional)</label>
+              <input type="text" id="pollingOpsi5" class="input-control" placeholder="Kosongkan jika tidak perlu" />
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close="modalPolling">Batal</button>
+          <button type="submit" class="btn btn-primary">Terbitkan Polling</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div class="toast-container" id="toastContainer"></div>
 
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
@@ -1441,7 +1602,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/supabase.js?v=20261229c"></script>
   <script src="js/theme.js"></script>
-  <script src="js/store.js?v=20261229n"></script>
-  <script src="js/admin.js?v=20261229o"></script>
+  <script src="js/store.js?v=20261229p"></script>
+  <script src="js/admin.js?v=20261229r"></script>
 </body>
 </html>

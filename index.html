@@ -30,7 +30,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=11" />
+  <link rel="stylesheet" href="css/style.css?v=14" />
   <script>try{var t=localStorage.getItem('rt01_theme_v1')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 </head>
 <body>
@@ -100,6 +100,11 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg>
           <span>Arsip Acara</span>
         </button>
+        <button class="nav-item" data-page="polling">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          <span>Polling Warga</span>
+          <span class="nav-live-dot" id="navPollingLiveDot" style="display:none;" title="Polling sedang berlangsung">LIVE</span>
+        </button>
 
         <div class="nav-section-label">Lingkungan & Pengurus</div>
         <button class="nav-item" data-page="ronda">
@@ -113,6 +118,12 @@
         <button class="nav-item" data-page="pengurus">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
           <span>Pengurus & Kontak</span>
+        </button>
+
+        <div class="nav-section-label">Bantuan &amp; Lainnya</div>
+        <button class="nav-item" data-page="faq">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <span>Panduan & FAQ</span>
         </button>
       </nav>
 
@@ -188,6 +199,7 @@
               </span>
             </button>
           </div>
+          <div id="pollingBannerBeranda"></div>
           <div class="grid-2">
             <div class="card scroll-reveal">
               <div class="card-header">
@@ -497,6 +509,50 @@
             </div>
             <div class="card-body">
               <div class="grid-3" id="gridKontakDarurat"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 8B. PANDUAN & FAQ WARGA -->
+        <section class="page-section" id="page-faq">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Panduan &amp; FAQ Warga</div>
+                <div class="card-subtitle">Jawaban cepat seputar surat pengantar, iuran, pendaftaran warga, dan layanan RT 01 RW 06</div>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="faq-toolbar">
+                <input type="text" class="input-control" id="searchFaq" placeholder="Cari pertanyaan... (contoh: surat, iuran, nik, ronda)" />
+                <div class="faq-pills" id="faqCategoryPills"></div>
+              </div>
+              <div class="faq-list" id="listFaq"></div>
+              <div class="faq-cta-box">
+                <div>
+                  <div style="font-weight:700; font-size:0.9rem; color:var(--text);">Pertanyaan kamu belum terjawab?</div>
+                  <div style="font-size:0.8rem; color:var(--text-muted); margin-top:0.15rem;">Kirim pesan lewat Aspirasi &amp; Aduan atau hubungi pengurus langsung.</div>
+                </div>
+                <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                  <button type="button" class="btn btn-primary btn-sm" onclick="navigateTo('laporan')">Kirim Pertanyaan / Aduan</button>
+                  <button type="button" class="btn btn-outline btn-sm" onclick="navigateTo('pengurus')">Kontak Pengurus</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 8C. POLLING WARGA -->
+        <section class="page-section" id="page-polling">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Polling &amp; Voting Warga</div>
+              </div>
+              <button type="button" class="btn btn-outline btn-sm" id="btnCaraPolling" onclick="openModal('modalPanduanPolling')">Cara Voting</button>
+            </div>
+            <div class="card-body">
+              <div class="polling-list" id="listPolling"></div>
             </div>
           </div>
         </section>
@@ -915,6 +971,34 @@
     </div>
   </div>
 
+  <!-- MODAL PANDUAN CARA POLLING -->
+  <div class="modal-backdrop" id="modalPanduanPolling">
+    <div class="modal surat-alert-modal" style="max-width:440px;">
+      <div class="modal-header" style="justify-content:flex-end; border-bottom:none; padding-bottom:0;">
+        <button class="modal-close" data-close="modalPanduanPolling">&times;</button>
+      </div>
+      <div class="modal-body" style="padding-top:0.2rem; text-align:center;">
+        <span class="surat-alert-badge">Portal RT 01 RW 06</span>
+        <div class="surat-alert-icon" style="background:var(--primary-soft); color:var(--primary); border-color:rgba(15,118,110,0.28);">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        </div>
+        <div class="surat-alert-title">Cara Ikut Polling Warga</div>
+        <div class="surat-alert-desc">Sangat mudah dan tidak perlu menghafal NIK atau No. KK. Cukup ikuti 3 langkah berikut:</div>
+        <div class="surat-alert-tips">
+          <strong>Langkah voting:</strong>
+          <ul style="list-style:decimal;">
+            <li><strong>Pilih salah satu opsi</strong> jawaban yang menurut Anda paling tepat.</li>
+            <li>Isi <strong>Nama Anda</strong> dan <strong>Blok / No. Rumah</strong> (contoh: K-28).</li>
+            <li>Klik <strong>Kirim Suara</strong> — hasil sementara dan daftar warga yang sudah memilih langsung muncul.</li>
+          </ul>
+        </div>
+        <div class="surat-alert-actions">
+          <button type="button" class="btn btn-primary" data-close="modalPanduanPolling">Mengerti, Lanjut Voting</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="toast-container" id="toastContainer"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
@@ -922,7 +1006,7 @@
   <script src="js/supabase.js?v=20261229b"></script>
 
   <script src="js/theme.js"></script>
-  <script src="js/store.js?v=20261229n"></script>
-  <script src="js/main.js?v=20261229v"></script>
+  <script src="js/store.js?v=20261229p"></script>
+  <script src="js/main.js?v=20261229aa"></script>
 </body>
 </html>

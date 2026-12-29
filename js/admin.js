@@ -12,6 +12,8 @@ const ADMIN_META = {
   inventaris: { title: 'Kelola Data Inventaris', subtitle: 'Catat, ubah, dan pantau kondisi aset barang milik RT 01 RW 06' },
   kematian: { title: 'Rukun Kematian', subtitle: 'Kelola data warga yang meninggal dunia beserta lokasi pemakaman' },
   pengurus: { title: 'Pengurus & Kontak Penting', subtitle: 'Kelola struktur pengurus RT 01 RW 06 dan nomor layanan darurat' },
+  faq: { title: 'Kelola Panduan & FAQ', subtitle: 'Tambah, ubah, dan atur urutan pertanyaan yang tampil di Portal Warga' },
+  polling: { title: 'Kelola Polling Warga', subtitle: 'Buat voting terbuka dan pantau hasil suara warga secara langsung' },
   admins: { title: 'Kelola Akun Admin', subtitle: 'Daftarkan admin baru dan kelola akses pengurus' },
 };
 
@@ -759,6 +761,185 @@ window.deletePendaftaranWarga = function (id) {
   });
 };
 
+function renderFaq() {
+  const tbody = document.getElementById('tbodyFaq');
+  if (!tbody) return;
+  const rows = [...(state.faq || [])].sort((a, b) => (a.urutan - b.urutan) || (a.id - b.id));
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="5" class="empty-state">Belum ada FAQ. Klik "+ Tambah FAQ" untuk menambahkan.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = rows.map((f) => {
+    const shortAns = String(f.jawaban || '').length > 110
+      ? `${escapeHtml(String(f.jawaban).slice(0, 110))}...`
+      : escapeHtml(f.jawaban || '');
+    return `
+      <tr>
+        <td style="text-align:center; font-weight:700;">${Number(f.urutan || 0)}</td>
+        <td>
+          <div style="font-weight:700;">${escapeHtml(f.pertanyaan)}</div>
+          <div style="font-size:0.78rem; color:var(--text-muted); margin-top:0.15rem;">${shortAns}</div>
+        </td>
+        <td><span class="badge badge-neutral">${escapeHtml(f.kategori || 'Umum')}</span></td>
+        <td><span class="badge ${f.aktif ? 'badge-teal' : 'badge-warning'}">${f.aktif ? 'Aktif' : 'Disembunyikan'}</span></td>
+        <td>
+          <div style="display:flex; gap:0.35rem;">
+            <button class="btn btn-outline btn-sm" onclick="editFaq(${Number(f.id)})">Edit</button>
+            <button class="btn btn-danger-outline btn-sm" onclick="deleteFaq(${Number(f.id)})">Hapus</button>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+window.editFaq = function (id) {
+  const f = (state.faq || []).find((item) => Number(item.id) === Number(id));
+  if (!f) return;
+  document.getElementById('modalFaqTitle').textContent = 'Edit FAQ';
+  document.getElementById('faqId').value = f.id;
+  document.getElementById('faqKategori').value = f.kategori || 'Umum';
+  document.getElementById('faqUrutan').value = Number(f.urutan || 0);
+  document.getElementById('faqPertanyaan').value = f.pertanyaan || '';
+  document.getElementById('faqJawaban').value = f.jawaban || '';
+  document.getElementById('faqAktif').checked = f.aktif !== false;
+  openModal('modalFaq');
+};
+
+window.deleteFaq = function (id) {
+  deleteWithUndoSupabase({
+    table: 'faq',
+    id,
+    label: 'FAQ',
+    list: state.faq,
+    toDbRestore: mapFaqToDb,
+  });
+};
+
+function getPollingEffectiveStatus(p) {
+  if (!p) return 'Ditutup';
+  if (p.status === 'Ditutup') return 'Ditutup';
+  const now = Date.now();
+  if (p.mulai_pada) {
+    const startMs = new Date(p.mulai_pada).getTime();
+    if (!Number.isNaN(startMs) && now < startMs) return 'Terjadwal';
+  }
+  if (p.selesai_pada) {
+    const endMs = new Date(p.selesai_pada).getTime();
+    if (!Number.isNaN(endMs) && now >= endMs) return 'Ditutup';
+  }
+  return 'Aktif';
+}
+
+function formatPollingDateTime(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function renderPolling() {
+  const liveDot = document.getElementById('navAdminPollingLiveDot');
+  const polls = state.polling || [];
+  if (liveDot) {
+    const hasLive = polls.some((p) => getPollingEffectiveStatus(p) === 'Aktif');
+    liveDot.style.display = hasLive ? 'inline-flex' : 'none';
+  }
+
+  const listEl = document.getElementById('listAdminPolling');
+  if (!listEl) return;
+
+  const suaraAll = state.pollingSuara || [];
+  if (!polls.length) {
+    listEl.innerHTML = '<div class="empty-state">Belum ada polling. Klik "+ Buat Polling" untuk membuat voting warga.</div>';
+    return;
+  }
+
+  listEl.innerHTML = polls.map((p) => {
+    const pid = Number(p.id);
+    const opsi = Array.isArray(p.opsi) ? p.opsi : [];
+    const votes = suaraAll.filter((s) => Number(s.polling_id) === pid);
+    const totalVotes = votes.length;
+    const effStatus = getPollingEffectiveStatus(p);
+    const isClosedManual = p.status === 'Ditutup';
+    const badgeCls = effStatus === 'Aktif' ? 'badge-teal' : (effStatus === 'Terjadwal' ? 'badge-warning' : 'badge-neutral');
+
+    const scheduleParts = [];
+    if (p.mulai_pada) scheduleParts.push(`Buka: ${formatPollingDateTime(p.mulai_pada)}`);
+    if (p.selesai_pada) scheduleParts.push(`Tutup: ${formatPollingDateTime(p.selesai_pada)}`);
+    const scheduleHtml = scheduleParts.length
+      ? `<div class="polling-meta">${scheduleParts.join(' • ')}</div>`
+      : '';
+
+    const resultsHtml = opsi.map((label, idx) => {
+      const count = votes.filter((v) => Number(v.pilihan_index) === idx).length;
+      const pct = totalVotes ? Math.round((count / totalVotes) * 100) : 0;
+      const who = votes
+        .filter((v) => Number(v.pilihan_index) === idx)
+        .map((v) => `${escapeHtml(v.nama_pemilih)} (${escapeHtml(v.blok)})`)
+        .join(', ');
+      return `
+        <div class="polling-result-row">
+          <div class="polling-result-top">
+            <span>${escapeHtml(label)}</span>
+            <span style="color:var(--text-muted); font-size:0.8rem;">${count} suara (${pct}%)</span>
+          </div>
+          <div class="polling-bar-track">
+            <div class="polling-bar-fill" style="width:${pct}%;"></div>
+          </div>
+          ${who ? `<div style="font-size:0.74rem; color:var(--text-muted);">Pemilih: ${who}</div>` : ''}
+        </div>
+      `;
+    }).join('');
+
+    return `
+      <div class="polling-card">
+        <div class="polling-header">
+          <div>
+            <div class="polling-title">${escapeHtml(p.judul)}</div>
+            ${p.deskripsi ? `<div class="polling-desc">${escapeHtml(p.deskripsi)}</div>` : ''}
+            <div class="polling-meta">${totalVotes} total suara terkumpul</div>
+            ${scheduleHtml}
+          </div>
+          <div style="display:flex; gap:0.4rem; align-items:center; flex-wrap:wrap;">
+            <span class="badge ${badgeCls}">${effStatus}</span>
+            <button type="button" class="btn btn-outline btn-sm" onclick="toggleStatusPolling(${pid}, '${isClosedManual ? 'Aktif' : 'Ditutup'}')">${isClosedManual ? 'Buka Lagi' : 'Tutup'}</button>
+            <button type="button" class="btn btn-danger-outline btn-sm" onclick="deletePolling(${pid})">Hapus</button>
+          </div>
+        </div>
+        <div class="polling-options">${resultsHtml}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+window.toggleStatusPolling = async function (id, status) {
+  try {
+    const { error } = await sb.from('polling').update({ status }).eq('id', Number(id));
+    if (error) throw error;
+    await refreshAdminData();
+    showToast(`Status polling diubah menjadi "${status}".`);
+  } catch (err) {
+    alert('Gagal memperbarui status polling: ' + (err.message || 'Terjadi kesalahan.'));
+  }
+};
+
+window.deletePolling = function (id) {
+  deleteWithUndoSupabase({
+    table: 'polling',
+    id,
+    label: 'Polling',
+    list: state.polling,
+    toDbRestore: (p) => ({ judul: p.judul, deskripsi: p.deskripsi || '', opsi: p.opsi || [], status: p.status || 'Aktif' }),
+  });
+};
+
 function renderAll() {
   updateBadges();
   renderDashboard();
@@ -771,6 +952,8 @@ function renderAll() {
   renderLaporan();
   renderInventaris();
   renderKematian();
+  renderFaq();
+  renderPolling();
   renderPengurusDanKontak();
   renderAdmins();
 }
@@ -2721,10 +2904,106 @@ document.addEventListener('DOMContentLoaded', async () => {
   setupAdminRealtimeUpdates();
 });
 
+function initFaqAdminHandlers() {
+  const btnTambah = document.getElementById('btnTambahFaq');
+  if (btnTambah) {
+    btnTambah.addEventListener('click', () => {
+      document.getElementById('formFaq').reset();
+      document.getElementById('faqId').value = '';
+      document.getElementById('faqUrutan').value = (state.faq || []).length + 1;
+      document.getElementById('faqAktif').checked = true;
+      document.getElementById('modalFaqTitle').textContent = 'Tambah FAQ';
+      openModal('modalFaq');
+    });
+  }
+
+  const formFaq = document.getElementById('formFaq');
+  if (formFaq) {
+    formFaq.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const idVal = document.getElementById('faqId').value;
+      const dbPayload = mapFaqToDb({
+        kategori: document.getElementById('faqKategori').value,
+        urutan: Number(document.getElementById('faqUrutan').value || 0),
+        pertanyaan: document.getElementById('faqPertanyaan').value.trim(),
+        jawaban: document.getElementById('faqJawaban').value.trim(),
+        aktif: Boolean(document.getElementById('faqAktif').checked),
+      });
+      try {
+        if (idVal) {
+          const { error } = await sb.from('faq').update(dbPayload).eq('id', Number(idVal));
+          if (error) throw error;
+          showToast('FAQ berhasil diperbarui.');
+        } else {
+          const { error } = await sb.from('faq').insert(dbPayload);
+          if (error) throw error;
+          showToast('FAQ baru ditambahkan.');
+        }
+        closeModal('modalFaq');
+        await refreshAdminData();
+      } catch (err) {
+        alert('Gagal menyimpan FAQ: ' + (err.message || 'Terjadi kesalahan.'));
+      }
+    });
+  }
+}
+
+function initPollingAdminHandlers() {
+  const btnTambah = document.getElementById('btnTambahPolling');
+  if (btnTambah) {
+    btnTambah.addEventListener('click', () => {
+      document.getElementById('formPolling').reset();
+      openModal('modalPolling');
+    });
+  }
+
+  const formPolling = document.getElementById('formPolling');
+  if (formPolling) {
+    formPolling.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const judul = document.getElementById('pollingJudul').value.trim();
+      const deskripsi = document.getElementById('pollingDeskripsi').value.trim();
+      const mulaiRaw = document.getElementById('pollingMulai')?.value || '';
+      const selesaiRaw = document.getElementById('pollingSelesai')?.value || '';
+      const mulai_pada = mulaiRaw ? new Date(mulaiRaw).toISOString() : null;
+      const selesai_pada = selesaiRaw ? new Date(selesaiRaw).toISOString() : null;
+      if (mulai_pada && selesai_pada && new Date(selesai_pada) <= new Date(mulai_pada)) {
+        alert('Waktu tutup otomatis harus lebih akhir dari waktu buka.');
+        return;
+      }
+      const opsi = [1, 2, 3, 4, 5]
+        .map((n) => (document.getElementById(`pollingOpsi${n}`)?.value || '').trim())
+        .filter(Boolean);
+      if (!judul || opsi.length < 2) {
+        alert('Isi judul dan minimal 2 pilihan jawaban.');
+        return;
+      }
+      try {
+        const { error } = await sb.from('polling').insert({
+          judul,
+          deskripsi,
+          opsi,
+          mulai_pada,
+          selesai_pada,
+          status: 'Aktif',
+        });
+        if (error) throw error;
+        closeModal('modalPolling');
+        await refreshAdminData();
+        showToast('Polling warga berhasil diterbitkan.');
+      } catch (err) {
+        alert('Gagal membuat polling: ' + (err.message || 'Terjadi kesalahan.'));
+      }
+    });
+  }
+}
+
 let adminRealtimeChannel = null;
 
 function setupAdminRealtimeUpdates() {
   if (typeof sb === 'undefined' || adminRealtimeChannel) return;
+  initFaqAdminHandlers();
+  initPollingAdminHandlers();
 
   let reloadTimer = null;
   const refreshSoon = () => {
@@ -2754,6 +3033,9 @@ function setupAdminRealtimeUpdates() {
     'kontak_darurat',
     'inventaris',
     'kematian',
+    'faq',
+    'polling',
+    'polling_suara',
   ];
 
   let channel = sb.channel('portal-rt-admin');

@@ -37,6 +37,9 @@ function getEmptyState() {
     kontakDarurat: [],
     inventaris: [],
     kematian: [],
+    faq: [],
+    polling: [],
+    pollingSuara: [],
     admins: [],
     statistikWarga: {
       total_warga: 0,
@@ -199,6 +202,28 @@ function mapIuranFromRows(rows) {
   return grouped;
 }
 
+function mapFaqFromDb(r) {
+  return {
+    id: r.id,
+    kategori: r.kategori || 'Umum',
+    pertanyaan: r.pertanyaan || '',
+    jawaban: r.jawaban || '',
+    urutan: Number(r.urutan || 0),
+    aktif: r.aktif !== false,
+    createdAt: r.created_at ? String(r.created_at).slice(0, 10) : '',
+  };
+}
+
+function mapFaqToDb(f) {
+  return {
+    kategori: f.kategori || 'Umum',
+    pertanyaan: f.pertanyaan || '',
+    jawaban: f.jawaban || '',
+    urutan: Number(f.urutan || 0),
+    aktif: f.aktif !== false,
+  };
+}
+
 function mapAdminFromDb(r) {
   return {
     id: r.id,
@@ -241,6 +266,9 @@ async function fetchPublicState() {
     kontakRows,
     inventarisRows,
     kematianRows,
+    faqRows,
+    pollingRows,
+    pollingSuaraRows,
     statistikWargaRes,
     direktoriWargaRows,
   ] = await Promise.all([
@@ -256,6 +284,9 @@ async function fetchPublicState() {
     safeQuery(() => sb.from('kontak_darurat').select('*').order('id', { ascending: true }), []),
     safeQuery(() => sb.from('inventaris').select('*').order('id', { ascending: false }), []),
     safeQuery(() => sb.from('kematian').select('*').order('tanggal', { ascending: false }), []),
+    safeQuery(() => sb.from('faq').select('*').eq('aktif', true).order('urutan', { ascending: true }).order('id', { ascending: true }), []),
+    safeQuery(() => sb.from('polling').select('*').order('created_at', { ascending: false }).order('id', { ascending: false }), []),
+    safeQuery(() => sb.from('polling_suara').select('*').order('created_at', { ascending: true }).order('id', { ascending: true }), []),
     safeQuery(() => sb.rpc('get_statistik_warga'), null),
     safeQuery(() => sb.rpc('get_direktori_warga'), []),
   ]);
@@ -279,6 +310,9 @@ async function fetchPublicState() {
   next.kontakDarurat = kontakRows;
   next.inventaris = inventarisRows;
   next.kematian = kematianRows;
+  next.faq = (faqRows || []).map(mapFaqFromDb);
+  next.polling = pollingRows || [];
+  next.pollingSuara = pollingSuaraRows || [];
   if (statistikWargaRes && typeof statistikWargaRes === 'object') {
     next.statistikWarga = {
       total_warga: Number(statistikWargaRes.total_warga || 0),
@@ -313,6 +347,9 @@ async function fetchAdminState() {
     kontakRows,
     inventarisRows,
     kematianRows,
+    faqRows,
+    pollingRows,
+    pollingSuaraRows,
     adminRows,
     pendaftaranWargaRows,
   ] = await Promise.all([
@@ -330,6 +367,9 @@ async function fetchAdminState() {
     safeQuery(() => sb.from('kontak_darurat').select('*').order('id', { ascending: true }), []),
     safeQuery(() => sb.from('inventaris').select('*').order('id', { ascending: false }), []),
     safeQuery(() => sb.from('kematian').select('*').order('tanggal', { ascending: false }), []),
+    safeQuery(() => sb.from('faq').select('*').order('urutan', { ascending: true }).order('id', { ascending: true }), []),
+    safeQuery(() => sb.from('polling').select('*').order('created_at', { ascending: false }).order('id', { ascending: false }), []),
+    safeQuery(() => sb.from('polling_suara').select('*').order('created_at', { ascending: true }).order('id', { ascending: true }), []),
     safeQuery(() => sb.from('admin_profiles').select('*').order('id', { ascending: true }), []),
     safeQuery(() => sb.from('pendaftaran_warga').select('*').order('created_at', { ascending: false }).order('id', { ascending: false }), []),
   ]);
@@ -356,6 +396,9 @@ async function fetchAdminState() {
   next.kontakDarurat = kontakRows;
   next.inventaris = inventarisRows;
   next.kematian = kematianRows;
+  next.faq = (faqRows || []).map(mapFaqFromDb);
+  next.polling = pollingRows || [];
+  next.pollingSuara = pollingSuaraRows || [];
   next.admins = adminRows.map(mapAdminFromDb);
 
   return next;

@@ -51,6 +51,14 @@ const PAGE_META = {
     title: 'Rukun Kematian',
     subtitle: 'Informasi warga yang meninggal dunia dan lokasi pemakaman',
   },
+  faq: {
+    title: 'Panduan & FAQ',
+    subtitle: 'Jawaban cepat seputar layanan dan kegiatan RT 01 RW 06',
+  },
+  polling: {
+    title: 'Polling Warga',
+    subtitle: 'Voting terbuka untuk keputusan bersama warga RT 01 RW 06',
+  },
 };
 
 let state = getEmptyState();
@@ -281,6 +289,7 @@ function renderDashboard() {
     if (sekretaris && sekretaris.hp) {
       waBtns.push(`<a href="${toWaHref(sekretaris.hp)}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">WA Sekretaris</a>`);
     }
+    waBtns.push(`<button type="button" class="btn btn-outline btn-sm" onclick="navigateTo('faq')">Baca FAQ</button>`);
     waBtns.push(`<button type="button" class="btn btn-outline btn-sm" onclick="navigateTo('pengurus')">Semua Kontak</button>`);
 
     quickContactEl.innerHTML = `
@@ -874,6 +883,347 @@ function renderKematian() {
   `).join('') || '<tr><td colspan="4" class="empty-state">Belum ada data rukun kematian.</td></tr>';
 }
 
+let faqActiveCategory = 'Semua';
+const openFaqIds = new Set();
+let lastFaqSignature = '';
+
+window.setFaqCategory = function (cat) {
+  faqActiveCategory = cat || 'Semua';
+  renderFaq(true);
+};
+
+function renderFaq(forceRerender = false) {
+  const pillsEl = document.getElementById('faqCategoryPills');
+  const listEl = document.getElementById('listFaq');
+  const searchEl = document.getElementById('searchFaq');
+  if (!listEl) return;
+
+  // Simpan status FAQ yang sedang terbuka sebelum render ulang
+  listEl.querySelectorAll('details.faq-item[data-faq-id]').forEach((el) => {
+    const id = Number(el.dataset.faqId);
+    if (el.open) openFaqIds.add(id);
+    else openFaqIds.delete(id);
+  });
+
+  const allFaq = (state.faq || []).filter((f) => f.aktif !== false);
+  const categories = ['Semua', ...Array.from(new Set(allFaq.map((f) => f.kategori || 'Umum')))];
+  if (!categories.includes(faqActiveCategory)) faqActiveCategory = 'Semua';
+
+  const q = (searchEl?.value || '').trim().toLowerCase();
+  const filtered = allFaq.filter((f) => {
+    const matchCat = faqActiveCategory === 'Semua' || (f.kategori || 'Umum') === faqActiveCategory;
+    const matchQ = !q || [f.pertanyaan, f.jawaban, f.kategori].some((v) => String(v || '').toLowerCase().includes(q));
+    return matchCat && matchQ;
+  });
+
+  // Hindari render ulang DOM kalau isi data & filter tidak berubah (mencegah kedip & nutup otomatis)
+  const signature = JSON.stringify({
+    cat: faqActiveCategory,
+    q,
+    items: filtered.map((f) => [f.id, f.urutan, f.kategori, f.pertanyaan, f.jawaban]),
+  });
+  if (!forceRerender && signature === lastFaqSignature) return;
+  lastFaqSignature = signature;
+
+  if (pillsEl) {
+    pillsEl.innerHTML = categories.map((cat) => `
+      <button type="button" class="faq-pill ${cat === faqActiveCategory ? 'active' : ''}" onclick="setFaqCategory('${escapeHtml(cat).replace(/'/g, "\\'")}')">${escapeHtml(cat)}</button>
+    `).join('');
+  }
+
+  if (!filtered.length) {
+    listEl.innerHTML = '<div class="empty-state">Tidak ada pertanyaan yang cocok dengan pencarian Anda.</div>';
+    return;
+  }
+
+  listEl.innerHTML = filtered.map((f) => {
+    const fid = Number(f.id);
+    const isOpen = openFaqIds.has(fid);
+    return `
+      <details class="faq-item" data-faq-id="${fid}" ${isOpen ? 'open' : ''}>
+        <summary class="faq-question">
+          <span>${escapeHtml(f.pertanyaan)}</span>
+          <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        </summary>
+        <div class="faq-answer">
+          <span class="faq-answer-cat">${escapeHtml(f.kategori || 'Umum')}</span>
+          <div>${escapeHtml(f.jawaban)}</div>
+        </div>
+      </details>
+    `;
+  }).join('');
+
+  listEl.querySelectorAll('details.faq-item[data-faq-id]').forEach((el) => {
+    el.addEventListener('toggle', () => {
+      const id = Number(el.dataset.faqId);
+      if (el.open) openFaqIds.add(id);
+      else openFaqIds.delete(id);
+    });
+  });
+}
+
+const VOTED_POLLING_KEY = 'rt01_rw06_voted_polling_v1';
+let lastPollingSignature = '';
+
+function getVotedPollingIds() {
+  try {
+    const raw = localStorage.getItem(VOTED_POLLING_KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(arr) ? arr.map(Number) : []);
+  } catch (e) {
+    return new Set();
+  }
+}
+
+function saveVotedPollingId(id) {
+  const set = getVotedPollingIds();
+  set.add(Number(id));
+  try {
+    localStorage.setItem(VOTED_POLLING_KEY, JSON.stringify(Array.from(set)));
+  } catch (e) {}
+}
+
+const POLLING_GUIDE_SEEN_KEY = 'rt01_rw06_polling_guide_seen_v1';
+
+function maybeShowPollingGuideModal() {
+  if (currentPage !== 'polling') return;
+  const hasPolls = (state.polling || []).length > 0;
+  const btnCara = document.getElementById('btnCaraPolling');
+  if (btnCara) btnCara.style.display = hasPolls ? '' : 'none';
+  if (!hasPolls) return;
+  try {
+    if (sessionStorage.getItem(POLLING_GUIDE_SEEN_KEY) === '1') return;
+    sessionStorage.setItem(POLLING_GUIDE_SEEN_KEY, '1');
+  } catch (e) {}
+  openModal('modalPanduanPolling');
+}
+
+function getPollingEffectiveStatus(p) {
+  if (!p) return 'Ditutup';
+  if (p.status === 'Ditutup') return 'Ditutup';
+  const now = Date.now();
+  if (p.mulai_pada) {
+    const startMs = new Date(p.mulai_pada).getTime();
+    if (!Number.isNaN(startMs) && now < startMs) return 'Terjadwal';
+  }
+  if (p.selesai_pada) {
+    const endMs = new Date(p.selesai_pada).getTime();
+    if (!Number.isNaN(endMs) && now >= endMs) return 'Ditutup';
+  }
+  return 'Aktif';
+}
+
+function formatPollingDateTime(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function updatePollingLiveDot() {
+  const dot = document.getElementById('navPollingLiveDot');
+  if (!dot) return;
+  const hasLive = (state.polling || []).some((p) => getPollingEffectiveStatus(p) === 'Aktif');
+  dot.style.display = hasLive ? 'inline-flex' : 'none';
+}
+
+function renderPollingBannerBeranda() {
+  const bannerEl = document.getElementById('pollingBannerBeranda');
+  if (!bannerEl) return;
+  const activePolls = (state.polling || []).filter((p) => getPollingEffectiveStatus(p) === 'Aktif');
+  if (!activePolls.length) {
+    bannerEl.innerHTML = '';
+    return;
+  }
+  const votedIds = getVotedPollingIds();
+  const unvotedCount = activePolls.filter((p) => !votedIds.has(Number(p.id))).length;
+  const labelText = unvotedCount > 0
+    ? `Ada ${unvotedCount} polling warga aktif menunggu suara Anda`
+    : `Ada ${activePolls.length} polling warga sedang berlangsung`;
+  bannerEl.innerHTML = `
+    <div class="polling-banner-beranda">
+      <div>
+        <div style="font-size:0.9rem; font-weight:700; color:var(--text);">${labelText}</div>
+        <div style="font-size:0.78rem; color:var(--text-muted); margin-top:0.12rem;">Cukup isi Nama &amp; Blok rumah — terbuka dan mudah.</div>
+      </div>
+      <button type="button" class="btn btn-primary btn-sm" onclick="navigateTo('polling')">${unvotedCount > 0 ? 'Ikut Voting' : 'Lihat Hasil'}</button>
+    </div>
+  `;
+}
+
+function renderPolling(forceRerender = false) {
+  updatePollingLiveDot();
+  renderPollingBannerBeranda();
+  maybeShowPollingGuideModal();
+  const listEl = document.getElementById('listPolling');
+  if (!listEl) return;
+
+  const polls = state.polling || [];
+  const suaraAll = state.pollingSuara || [];
+  const votedIds = getVotedPollingIds();
+
+  // Hindari menimpa input Nama/Blok warga saat auto-sync 6 detik jika data tidak berubah
+  const signature = JSON.stringify({
+    polls: polls.map((p) => [p.id, p.judul, p.deskripsi, p.status, p.mulai_pada, p.selesai_pada, getPollingEffectiveStatus(p), p.opsi]),
+    suaraCount: suaraAll.length,
+    lastSuaraId: suaraAll.length ? suaraAll[suaraAll.length - 1].id : 0,
+    voted: Array.from(votedIds).sort((a, b) => a - b),
+  });
+  if (!forceRerender && signature === lastPollingSignature) return;
+  lastPollingSignature = signature;
+
+  if (!polls.length) {
+    listEl.innerHTML = '<div class="empty-state">Belum ada polling warga saat ini.</div>';
+    return;
+  }
+
+  listEl.innerHTML = polls.map((p) => {
+    const pid = Number(p.id);
+    const opsi = Array.isArray(p.opsi) ? p.opsi : [];
+    const votes = suaraAll.filter((s) => Number(s.polling_id) === pid);
+    const totalVotes = votes.length;
+    const effStatus = getPollingEffectiveStatus(p);
+    const isActive = effStatus === 'Aktif';
+    const isScheduled = effStatus === 'Terjadwal';
+    const hasVoted = votedIds.has(pid);
+
+    const scheduleParts = [];
+    if (p.mulai_pada) scheduleParts.push(`Buka: ${formatPollingDateTime(p.mulai_pada)}`);
+    if (p.selesai_pada) scheduleParts.push(`Tutup: ${formatPollingDateTime(p.selesai_pada)}`);
+    const scheduleHtml = scheduleParts.length
+      ? `<div class="polling-meta">${scheduleParts.join(' • ')}</div>`
+      : '';
+
+    const resultsHtml = opsi.map((label, idx) => {
+      const count = votes.filter((v) => Number(v.pilihan_index) === idx).length;
+      const pct = totalVotes ? Math.round((count / totalVotes) * 100) : 0;
+      return `
+        <div class="polling-result-row">
+          <div class="polling-result-top">
+            <span>${escapeHtml(label)}</span>
+            <span style="color:var(--text-muted); font-size:0.8rem;">${count} suara (${pct}%)</span>
+          </div>
+          <div class="polling-bar-track">
+            <div class="polling-bar-fill" style="width:${pct}%;"></div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    const formHtml = isScheduled ? `
+      <div class="polling-options">
+        <div class="empty-state" style="padding:0.9rem;">Polling ini belum dibuka.${p.mulai_pada ? ` Akan dibuka otomatis pada <strong>${formatPollingDateTime(p.mulai_pada)}</strong>.` : ''}</div>
+      </div>
+    ` : (isActive && !hasVoted) ? `
+      <form onsubmit="return submitPollingVote(event, ${pid})">
+        <div class="polling-options">
+          ${opsi.map((label, idx) => `
+            <label class="polling-radio-row">
+              <input type="radio" name="poll_opt_${pid}" value="${idx}" required />
+              <span>${escapeHtml(label)}</span>
+            </label>
+          `).join('')}
+        </div>
+        <div class="polling-voter-inputs">
+          <div>
+            <label for="poll_nama_${pid}" style="display:block; font-size:0.78rem; font-weight:600; margin-bottom:0.2rem;">Nama Anda *</label>
+            <input type="text" id="poll_nama_${pid}" class="input-control" placeholder="Contoh: Pak Budi" required />
+          </div>
+          <div>
+            <label for="poll_blok_${pid}" style="display:block; font-size:0.78rem; font-weight:600; margin-bottom:0.2rem;">Blok / No. Rumah *</label>
+            <input type="text" id="poll_blok_${pid}" class="input-control" placeholder="Contoh: K-28" required />
+          </div>
+          <button type="submit" class="btn btn-primary" id="btnVote_${pid}">Kirim Suara</button>
+        </div>
+      </form>
+    ` : `
+      <div class="polling-options">${resultsHtml}</div>
+      ${hasVoted && isActive ? '<div style="margin-top:0.55rem; font-size:0.8rem; font-weight:600; color:var(--primary);">Terima kasih, suara Anda sudah tercatat.</div>' : ''}
+    `;
+
+    const votersHtml = votes.length ? `
+      <div class="polling-voters-wrap">
+        <div class="polling-voters-title">Sudah memilih (${votes.length} warga):</div>
+        <div class="polling-voters-list">
+          ${votes.map((v) => `<span class="polling-voter-chip">${escapeHtml(v.nama_pemilih)} (${escapeHtml(v.blok)})</span>`).join('')}
+        </div>
+      </div>
+    ` : '';
+
+    const badgeCls = isActive ? 'badge-teal' : (isScheduled ? 'badge-warning' : 'badge-neutral');
+
+    return `
+      <div class="polling-card">
+        <div class="polling-header">
+          <div>
+            <div class="polling-title">${escapeHtml(p.judul)}</div>
+            ${p.deskripsi ? `<div class="polling-desc">${escapeHtml(p.deskripsi)}</div>` : ''}
+            <div class="polling-meta">${totalVotes} suara terkumpul</div>
+            ${scheduleHtml}
+          </div>
+          <span class="badge ${badgeCls}">${effStatus}</span>
+        </div>
+        ${formHtml}
+        ${votersHtml}
+      </div>
+    `;
+  }).join('');
+}
+
+window.submitPollingVote = async function (e, pollingId) {
+  e.preventDefault();
+  const checked = document.querySelector(`input[name="poll_opt_${pollingId}"]:checked`);
+  const namaEl = document.getElementById(`poll_nama_${pollingId}`);
+  const blokEl = document.getElementById(`poll_blok_${pollingId}`);
+  const btn = document.getElementById(`btnVote_${pollingId}`);
+
+  const nama = (namaEl?.value || '').trim();
+  const blok = (blokEl?.value || '').trim();
+  if (!checked || !nama || !blok) {
+    showToast('Pilih salah satu opsi dan isi Nama & Blok terlebih dahulu.');
+    return false;
+  }
+
+  const origText = btn ? btn.textContent : 'Kirim Suara';
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Mengirim...';
+  }
+  try {
+    const { error } = await sb.from('polling_suara').insert({
+      polling_id: Number(pollingId),
+      nama_pemilih: nama,
+      blok,
+      pilihan_index: Number(checked.value),
+    });
+    if (error) {
+      if (String(error.code) === '23505') {
+        showToast('Nama dan Blok tersebut sudah pernah memilih pada polling ini.');
+        return false;
+      }
+      throw error;
+    }
+    saveVotedPollingId(pollingId);
+    showToast('Terima kasih! Suara Anda berhasil dikirim.');
+    await refreshPublicData();
+    renderPolling(true);
+  } catch (err) {
+    showToast('Gagal mengirim suara: ' + (err.message || 'Terjadi kesalahan.'));
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = origText;
+    }
+  }
+  return false;
+};
+
 function renderAll() {
   updateBadges();
   renderDashboard();
@@ -885,6 +1235,8 @@ function renderAll() {
   renderPengurus();
   renderInventaris();
   renderKematian();
+  renderFaq();
+  renderPolling();
 }
 
 async function refreshPublicData() {
@@ -1650,6 +2002,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     const page = window.location.hash.replace('#', '') || 'dashboard';
     navigateTo(page, false);
   });
+  const searchFaqEl = document.getElementById('searchFaq');
+  if (searchFaqEl) {
+    searchFaqEl.addEventListener('input', renderFaq);
+  }
+
   initScrollReveal();
   await refreshPublicData();
   setupRealtimeUpdates();
@@ -1728,6 +2085,9 @@ function setupRealtimeUpdates() {
     'kontak_darurat',
     'inventaris',
     'kematian',
+    'faq',
+    'polling',
+    'polling_suara',
   ];
 
   let channel = sb.channel('portal-rt-public');
