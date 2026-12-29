@@ -3,7 +3,7 @@ const ADMIN_META = {
   keuangan: { title: 'Kelola Kas & Iuran', subtitle: 'Catat transaksi kas dan kelola iuran bulanan per KK' },
   pengumuman: { title: 'Kelola Pengumuman', subtitle: 'Publikasikan informasi resmi ke Portal Warga' },
   event: { title: 'Kelola Acara Terdekat', subtitle: 'Atur agenda kegiatan dan acara terdekat warga' },
-  'arsip-acara': { title: 'Arsip Acara', subtitle: 'Daftar acara yang sudah selesai atau melewati tanggal pelaksanaan' },
+  'arsip-acara': { title: 'Arsip Acara & Pengumuman', subtitle: 'Acara yang sudah selesai dan pengumuman yang telah melewati 24 jam' },
   ronda: { title: 'Atur Jadwal Ronda', subtitle: 'Kelola daftar petugas Siskamling Senin sampai Minggu' },
   surat: { title: 'Surat Menyurat', subtitle: 'Proses permohonan surat warga, ubah status, dan cetak surat' },
   warga: { title: 'Kelola Data Warga', subtitle: 'Tambah, edit, hapus, dan ekspor database warga RT 01 RW 06' },
@@ -159,7 +159,7 @@ function renderDashboard() {
         <span class="feed-item-title">${escapeHtml(s.pemohon)} — ${escapeHtml(s.jenis)}</span>
         ${renderStatusBadge(s.status)}
       </div>
-      <div class="feed-item-meta">${escapeHtml(s.nomor)} • ${formatTanggal(s.tanggal)}</div>
+      <div class="feed-item-meta">${escapeHtml(s.nomor || 'Belum bernomor')} • ${formatTanggalDenganJam(s.tanggal, s.created_at)}</div>
     </div>
   `).join('') || '<div class="empty-state">Semua surat sudah selesai diproses.</div>';
 
@@ -170,7 +170,7 @@ function renderDashboard() {
         <span class="feed-item-title">${escapeHtml(l.judul)}</span>
         ${renderStatusBadge(l.status)}
       </div>
-      <div class="feed-item-meta">Pelapor: ${escapeHtml(l.pelapor)} • ${formatTanggal(l.tanggal)}</div>
+      <div class="feed-item-meta">Pelapor: ${escapeHtml(l.pelapor)} • ${formatTanggalDenganJam(l.tanggal, l.createdAt)}</div>
     </div>
   `).join('') || '<div class="empty-state">Tidak ada aduan yang tertunda.</div>';
 }
@@ -250,7 +250,7 @@ function renderIuranChecklist() {
 }
 
 function renderPengumumanDanEvent() {
-  const activePengumuman = state.pengumuman.filter((p) => isUpcomingOrToday(p.tanggal));
+  const activePengumuman = state.pengumuman.filter((p) => !isPengumumanArchived(p));
   document.getElementById('listPengumuman').innerHTML = activePengumuman.map((p) => `
     <div class="feed-item">
       <div class="feed-item-header">
@@ -263,7 +263,7 @@ function renderPengumumanDanEvent() {
           <button class="btn btn-danger-outline btn-sm" onclick="deletePengumuman(${p.id})">Hapus</button>
         </div>
       </div>
-      <div class="feed-item-meta">Tanggal: ${formatTanggal(p.tanggal)}</div>
+      <div class="feed-item-meta">Tanggal: ${formatTanggalDenganJam(p.tanggal, p.createdAt)}</div>
       <div style="font-size:0.9rem; color:#334155;">${escapeHtml(p.isi)}</div>
       ${p.lampiran ? `<div style="margin-top:0.5rem;"><button type="button" class="btn btn-primary btn-sm" onclick="previewPengumumanLampiran(${p.id})">Lihat Surat Pemberitahuan</button></div>` : ''}
     </div>
@@ -290,6 +290,31 @@ function renderPengumumanDanEvent() {
       ${ev.lampiran ? `<div style="margin-top:0.5rem;"><button type="button" class="btn btn-primary btn-sm" onclick="previewEventLampiran(${ev.id})">Lihat Surat Acara</button></div>` : ''}
     </div>
   `).join('') || '<div class="empty-state">Belum ada acara terdekat aktif.</div>';
+
+  const arsipPengumumanEl = document.getElementById('listArsipPengumuman');
+  if (arsipPengumumanEl) {
+    const arsipPengumuman = [...(state.pengumuman || [])]
+      .filter((p) => isPengumumanArchived(p))
+      .sort((a, b) => String(b.createdAt || b.tanggal).localeCompare(String(a.createdAt || a.tanggal)));
+    arsipPengumumanEl.innerHTML = arsipPengumuman.map((p) => `
+      <div class="feed-item">
+        <div class="feed-item-header">
+          <div>
+            <span class="feed-item-title">${escapeHtml(p.judul)}</span>
+            <span class="badge badge-neutral" style="margin-left:0.5rem;">Diarsipkan</span>
+            <span class="badge badge-teal" style="margin-left:0.35rem;">${escapeHtml(p.kategori)}</span>
+          </div>
+          <div style="display:flex; gap:0.35rem;">
+            <button class="btn btn-outline btn-sm" onclick="editPengumuman(${p.id})">Edit</button>
+            <button class="btn btn-danger-outline btn-sm" onclick="deletePengumuman(${p.id})">Hapus</button>
+          </div>
+        </div>
+        <div class="feed-item-meta">Diposting: ${formatTanggalDenganJam(p.tanggal, p.createdAt)}</div>
+        <div style="font-size:0.9rem; color:#334155;">${escapeHtml(p.isi)}</div>
+        ${p.lampiran ? `<div style="margin-top:0.5rem;"><button type="button" class="btn btn-primary btn-sm" onclick="previewPengumumanLampiran(${p.id})">Lihat Surat Pemberitahuan</button></div>` : ''}
+      </div>
+    `).join('') || '<div class="empty-state">Belum ada arsip pengumuman.</div>';
+  }
 
   const arsipEl = document.getElementById('listArsipEvents');
   if (arsipEl) {
@@ -343,7 +368,7 @@ function renderSurat() {
     <tr>
       <td>
         <div style="font-weight:700;">${s.nomor ? escapeHtml(s.nomor) : '<span style="color:var(--text-muted); font-style:italic; font-weight:500;">Belum bernomor</span>'}</div>
-        <div style="font-size:0.78rem; color:var(--text-muted);">${formatTanggal(s.tanggal)}</div>
+        <div style="font-size:0.78rem; color:var(--text-muted);">${formatTanggalDenganJam(s.tanggal, s.created_at)}</div>
         <button class="btn btn-outline btn-sm" style="margin-top:0.35rem;" onclick="editNomorSurat(${s.id})">Edit Nomor</button>
       </td>
       <td>
@@ -919,12 +944,76 @@ function renderPolling() {
   }).join('');
 }
 
+function buildPollingResultAnnouncement(poll) {
+  const pid = Number(poll.id);
+  const opsi = Array.isArray(poll.opsi) ? poll.opsi : [];
+  const votes = (state.pollingSuara || []).filter((s) => Number(s.polling_id) === pid);
+  const totalVotes = votes.length;
+
+  const counts = opsi.map((label, idx) => ({
+    label,
+    count: votes.filter((v) => Number(v.pilihan_index) === idx).length,
+  }));
+  const maxCount = counts.reduce((m, c) => (c.count > m ? c.count : m), 0);
+  const winners = maxCount > 0 ? counts.filter((c) => c.count === maxCount).map((c) => c.label) : [];
+
+  const lines = [`Polling "${poll.judul}" telah ditutup.`, ''];
+  if (totalVotes === 0) {
+    lines.push('Belum ada suara yang masuk pada polling ini.');
+  } else {
+    lines.push(`Total suara masuk: ${totalVotes} suara`, '', 'Rincian hasil:');
+    counts.forEach((c, i) => {
+      const pct = Math.round((c.count / totalVotes) * 100);
+      lines.push(`${i + 1}. ${c.label}: ${c.count} suara (${pct}%)`);
+    });
+    if (winners.length === 1) {
+      lines.push('', `Pilihan terbanyak: ${winners[0]} (${maxCount} suara)`);
+    } else if (winners.length > 1) {
+      lines.push('', `Pilihan terbanyak (seri): ${winners.join(' & ')} (${maxCount} suara)`);
+    }
+  }
+  lines.push('', 'Terima kasih atas partisipasi warga RT 01 RW 06.');
+
+  return mapPengumumanToDb({
+    judul: `Hasil Polling: ${poll.judul}`,
+    kategori: 'Informasi',
+    tanggal: getTodayLocalISO(),
+    isi: lines.join('\n'),
+    lampiran: '',
+    lampiranNama: '',
+  });
+}
+
 window.toggleStatusPolling = async function (id, status) {
   try {
-    const { error } = await sb.from('polling').update({ status }).eq('id', Number(id));
-    if (error) throw error;
+    const pid = Number(id);
+    const poll = (state.polling || []).find((p) => Number(p.id) === pid);
+
+    if (status === 'Ditutup' && poll && !poll.hasil_diumumkan) {
+      const { error: updErr } = await sb
+        .from('polling')
+        .update({ status: 'Ditutup', hasil_diumumkan: true })
+        .eq('id', pid);
+      if (updErr) throw updErr;
+
+      const annPayload = buildPollingResultAnnouncement(poll);
+      const { error: annErr } = await sb.from('pengumuman').insert(annPayload);
+      if (annErr) {
+        console.warn('Gagal mempublikasikan hasil polling otomatis:', annErr);
+        showToast('Polling ditutup (pengumuman hasil otomatis gagal dibuat).');
+      } else {
+        showToast('Polling ditutup & hasil otomatis dipublikasikan ke Pengumuman.');
+      }
+    } else {
+      const updatePayload = status === 'Aktif'
+        ? { status: 'Aktif', hasil_diumumkan: false }
+        : { status };
+      const { error } = await sb.from('polling').update(updatePayload).eq('id', pid);
+      if (error) throw error;
+      showToast(`Status polling diubah menjadi "${status}".`);
+    }
+
     await refreshAdminData();
-    showToast(`Status polling diubah menjadi "${status}".`);
   } catch (err) {
     alert('Gagal memperbarui status polling: ' + (err.message || 'Terjadi kesalahan.'));
   }
@@ -2977,6 +3066,8 @@ function initPollingAdminHandlers() {
   if (btnTambah) {
     btnTambah.addEventListener('click', () => {
       document.getElementById('formPolling').reset();
+      const autoCheck = document.getElementById('pollingAutoPengumuman');
+      if (autoCheck) autoCheck.checked = true;
       openModal('modalPolling');
     });
   }
@@ -2987,6 +3078,7 @@ function initPollingAdminHandlers() {
       e.preventDefault();
       const judul = document.getElementById('pollingJudul').value.trim();
       const deskripsi = document.getElementById('pollingDeskripsi').value.trim();
+      const autoAnnounce = Boolean(document.getElementById('pollingAutoPengumuman')?.checked);
       const mulaiRes = combineDateAndJam24(
         document.getElementById('pollingMulaiTgl')?.value || '',
         document.getElementById('pollingMulaiJam')?.value || '',
@@ -3028,9 +3120,39 @@ function initPollingAdminHandlers() {
           status: 'Aktif',
         });
         if (error) throw error;
+
+        let annMsg = '';
+        if (autoAnnounce) {
+          const lines = [];
+          if (deskripsi) lines.push(deskripsi, '');
+          lines.push('Pilihan polling:');
+          opsi.forEach((o, i) => lines.push(`${i + 1}. ${o}`));
+          if (mulai_pada || selesai_pada) {
+            lines.push('');
+            if (mulai_pada) lines.push(`Dibuka: ${formatPollingDateTime(mulai_pada)}`);
+            if (selesai_pada) lines.push(`Ditutup: ${formatPollingDateTime(selesai_pada)}`);
+          }
+          lines.push('', 'Silakan sampaikan suara Anda melalui menu Polling Warga.');
+          const annPayload = mapPengumumanToDb({
+            judul: `Polling Warga: ${judul}`,
+            kategori: 'Informasi',
+            tanggal: getTodayLocalISO(),
+            isi: lines.join('\n'),
+            lampiran: '',
+            lampiranNama: '',
+          });
+          const { error: annErr } = await sb.from('pengumuman').insert(annPayload);
+          if (annErr) {
+            console.warn('Gagal membuat pengumuman otomatis polling:', annErr);
+            annMsg = ' (Pengumuman otomatis gagal dibuat.)';
+          } else {
+            annMsg = ' & pengumuman otomatis dipublikasikan.';
+          }
+        }
+
         closeModal('modalPolling');
         await refreshAdminData();
-        showToast('Polling warga berhasil diterbitkan.');
+        showToast(`Polling warga berhasil diterbitkan${annMsg || '.'}`);
       } catch (err) {
         alert('Gagal membuat polling: ' + (err.message || 'Terjadi kesalahan.'));
       }

@@ -99,7 +99,7 @@
         </button>
         <button class="nav-item" data-page="arsip-acara">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg>
-          <span>Arsip Acara</span>
+          <span>Arsip Acara &amp; Pengumuman</span>
         </button>
         <button class="nav-item" data-page="polling">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
@@ -442,9 +442,20 @@
           </div>
         </section>
 
-        <!-- 6B. ARSIP ACARA -->
+        <!-- 6B. ARSIP ACARA & PENGUMUMAN -->
         <section class="page-section" id="page-arsip-acara">
           <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Arsip Pengumuman</div>
+                <div class="card-subtitle">Pengumuman yang telah melewati 24 jam sejak dipublikasikan</div>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="feed-list" id="listArsipPengumuman"></div>
+            </div>
+          </div>
+          <div class="card" style="margin-top:1.25rem;">
             <div class="card-header">
               <div>
                 <div class="card-title">Arsip Acara</div>
@@ -1009,7 +1020,7 @@
   <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
   <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/id.js"></script>
   <script src="js/theme.js"></script>
-  <script src="js/store.js?v=20261229q"></script>
-  <script src="js/main.js?v=20261229aa"></script>
+  <script src="js/store.js?v=20261229s"></script>
+  <script src="js/main.js?v=20261229ac"></script>
 </body>
 </html>

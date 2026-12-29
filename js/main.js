@@ -28,8 +28,8 @@ const PAGE_META = {
     subtitle: 'Jadwal kegiatan dan agenda warga dalam waktu dekat',
   },
   'arsip-acara': {
-    title: 'Arsip Acara',
-    subtitle: 'Riwayat acara yang telah selesai atau melewati tanggal pelaksanaan',
+    title: 'Arsip Acara & Pengumuman',
+    subtitle: 'Riwayat acara yang telah selesai dan pengumuman yang melewati 24 jam',
   },
   ronda: {
     title: 'Jadwal Ronda Malam',
@@ -196,7 +196,7 @@ function renderDashboard() {
   `;
 
   // Pengumuman (simple: judul saja + tombol Lihat Pengumuman)
-  const activePengumuman = state.pengumuman.filter((p) => isUpcomingOrToday(p.tanggal));
+  const activePengumuman = state.pengumuman.filter((p) => !isPengumumanArchived(p));
   document.getElementById('dashboardPengumuman').innerHTML = activePengumuman.slice(0, 3).map((p) => `
     <div class="feed-item" style="flex-direction:row; align-items:center; justify-content:space-between; gap:0.75rem;">
       <span class="feed-item-title">${escapeHtml(p.judul)}</span>
@@ -562,7 +562,7 @@ function renderSurat() {
     <tr>
       <td>
         <div style="font-weight:700;">${escapeHtml(s.nomor)}</div>
-        <div style="font-size:0.78rem; color:var(--text-muted);">${formatTanggal(s.tanggal)}</div>
+        <div style="font-size:0.78rem; color:var(--text-muted);">${formatTanggalDenganJam(s.tanggal, s.created_at)}</div>
       </td>
       <td style="font-weight:600;">${escapeHtml(s.pemohon)}</td>
       <td>${escapeHtml(s.jenis)}</td>
@@ -581,14 +581,14 @@ function renderSurat() {
 }
 
 function renderKegiatan() {
-  const activePengumuman = state.pengumuman.filter((p) => isUpcomingOrToday(p.tanggal));
+  const activePengumuman = state.pengumuman.filter((p) => !isPengumumanArchived(p));
   document.getElementById('listPengumuman').innerHTML = activePengumuman.map((p) => `
     <div class="feed-item">
       <div class="feed-item-header">
         <span class="feed-item-title">${escapeHtml(p.judul)}</span>
         <span class="badge badge-teal">${escapeHtml(p.kategori)}</span>
       </div>
-      <div class="feed-item-meta">Jadwal: ${formatTanggal(p.tanggal)}</div>
+      <div class="feed-item-meta">Jadwal: ${formatTanggal(p.tanggal)}${p.createdAt ? ` • Diposting ${formatJam24(p.createdAt)} WIB` : ''}</div>
       <div style="font-size:0.9rem; color:#334155;">${escapeHtml(p.isi)}</div>
       ${p.lampiran ? `<div style="margin-top:0.5rem;"><button type="button" class="btn btn-primary btn-sm" onclick="previewPengumumanLampiran(${p.id})">Lihat Surat Pemberitahuan</button></div>` : ''}
     </div>
@@ -611,6 +611,27 @@ function renderKegiatan() {
       ${ev.lampiran ? `<div style="margin-top:0.5rem;"><button type="button" class="btn btn-primary btn-sm" onclick="previewEventLampiran(${ev.id})">Lihat Surat Acara</button></div>` : ''}
     </div>
   `).join('') || '<div class="empty-state">Belum ada acara terdekat.</div>';
+
+  const arsipPengumumanEl = document.getElementById('listArsipPengumuman');
+  if (arsipPengumumanEl) {
+    const arsipPengumuman = [...(state.pengumuman || [])]
+      .filter((p) => isPengumumanArchived(p))
+      .sort((a, b) => String(b.createdAt || b.tanggal).localeCompare(String(a.createdAt || a.tanggal)));
+    arsipPengumumanEl.innerHTML = arsipPengumuman.map((p) => `
+      <div class="feed-item">
+        <div class="feed-item-header">
+          <span class="feed-item-title">${escapeHtml(p.judul)}</span>
+          <div style="display:flex; gap:0.4rem; align-items:center;">
+            <span class="badge badge-neutral">Diarsipkan</span>
+            <span class="badge badge-teal">${escapeHtml(p.kategori)}</span>
+          </div>
+        </div>
+        <div class="feed-item-meta">Diposting: ${formatTanggalDenganJam(p.tanggal, p.createdAt)}</div>
+        <div style="font-size:0.9rem; color:#334155;">${escapeHtml(p.isi)}</div>
+        ${p.lampiran ? `<div style="margin-top:0.5rem;"><button type="button" class="btn btn-primary btn-sm" onclick="previewPengumumanLampiran(${p.id})">Lihat Surat Pemberitahuan</button></div>` : ''}
+      </div>
+    `).join('') || '<div class="empty-state">Belum ada arsip pengumuman.</div>';
+  }
 
   const arsipEl = document.getElementById('listArsipEvents');
   if (arsipEl) {
@@ -1263,7 +1284,7 @@ window.showDetailPengumuman = function (id) {
     <div style="display:flex; flex-direction:column; gap:0.75rem;">
       <div>
         <span class="badge badge-teal">${escapeHtml(p.kategori)}</span>
-        <span style="font-size:0.82rem; color:var(--text-muted); margin-left:0.5rem;">${formatTanggal(p.tanggal)}</span>
+        <span style="font-size:0.82rem; color:var(--text-muted); margin-left:0.5rem;">${formatTanggalDenganJam(p.tanggal, p.createdAt)}</span>
       </div>
       <h4 style="font-size:1.05rem; font-weight:700;">${escapeHtml(p.judul)}</h4>
       <p style="font-size:0.92rem; color:#334155; line-height:1.6;">${escapeHtml(p.isi)}</p>

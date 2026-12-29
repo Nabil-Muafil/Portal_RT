@@ -108,6 +108,7 @@ function mapPengumumanFromDb(r) {
     isi: r.isi || '',
     lampiran: r.lampiran_url || '',
     lampiranNama: r.lampiran_nama || '',
+    createdAt: r.created_at || '',
   };
 }
 
@@ -133,6 +134,7 @@ function mapEventFromDb(r) {
     lampiran: r.lampiran_url || '',
     lampiranNama: r.lampiran_nama || '',
     selesai: Boolean(r.selesai),
+    createdAt: r.created_at || '',
   };
 }
 
@@ -161,6 +163,7 @@ function mapLaporanFromDb(r) {
     status: r.status || 'Baru',
     tanggapan: r.tanggapan || '',
     tanggapanAt: r.tanggapan_at || '',
+    createdAt: r.created_at || '',
   };
 }
 
@@ -593,7 +596,7 @@ function buildLaporanCardHtml(stateObj, l, { isAdmin = false } = {}) {
         </div>
         <div class="aduan-card-heading">
           <div class="aduan-card-title">${escapeHtml(l.judul)}${myTag}</div>
-          <div class="aduan-card-meta">${escapeHtml(l.kategori)} • ${formatChatTanggalSingkat(l.tanggal)} • Pelapor: ${escapeHtml(l.pelapor)}</div>
+          <div class="aduan-card-meta">${escapeHtml(l.kategori)} • ${formatChatTanggalSingkat(l.tanggal)}${l.createdAt ? `, ${formatJam24(l.createdAt)} WIB` : ''} • Pelapor: ${escapeHtml(l.pelapor)}</div>
         </div>
         <div class="aduan-card-badge">
           ${renderLaporanStatusDotBadge(l.status)}
@@ -874,6 +877,23 @@ function formatTanggal(iso) {
   return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
+function formatJam24(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleTimeString('id-ID', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).replace('.', ':');
+}
+
+function formatTanggalDenganJam(tanggalIso, createdAtIso) {
+  const tgl = formatTanggal(tanggalIso);
+  const jam = formatJam24(createdAtIso);
+  return jam ? `${tgl}, ${jam} WIB` : tgl;
+}
+
 function formatTanggalPanjang(iso) {
   if (!iso) return '-';
   const d = new Date(iso);
@@ -917,6 +937,15 @@ function isEventTimePassedToday(ev) {
 function isEventArchived(ev) {
   if (!ev) return false;
   return Boolean(ev.selesai) || !isUpcomingOrToday(ev.tanggal) || isEventTimePassedToday(ev);
+}
+
+function isPengumumanArchived(p) {
+  if (!p) return false;
+  const createdMs = p.createdAt ? new Date(p.createdAt).getTime() : NaN;
+  if (!Number.isNaN(createdMs)) {
+    return (Date.now() - createdMs) >= 24 * 60 * 60 * 1000;
+  }
+  return !isUpcomingOrToday(p.tanggal);
 }
 
 function isEventOngoing(ev) {
