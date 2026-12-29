@@ -796,3 +796,79 @@ function renderKasCharts(kasList, selectedMonth, chartRegistry) {
   drawChart('chartPemasukanPie', 'pie', masukPie.labels, masukPie.values, piePaletteIn, 'Kategori Pemasukan');
   drawChart('chartPengeluaranPie', 'pie', keluarPie.labels, keluarPie.values, piePaletteOut, 'Kategori Pengeluaran');
 }
+
+function extractBlokInfo(alamat) {
+  const str = String(alamat || '').trim();
+  if (!str) return { blok: 'Lainnya', nomor: '-' };
+  const blokMatch = str.match(/Blok\s+([A-Za-z0-9]+)/i);
+  if (blokMatch) {
+    const noMatch = str.match(/No\.?\s*([A-Za-z0-9-]+)/i);
+    return {
+      blok: `Blok ${blokMatch[1].toUpperCase()}`,
+      nomor: noMatch ? `No ${noMatch[1]}` : str,
+    };
+  }
+  const dashMatch = str.match(/^([A-Za-z]+)[-\s]+(\d+[A-Za-z]?)/);
+  if (dashMatch) {
+    return {
+      blok: `Blok ${dashMatch[1].toUpperCase()}`,
+      nomor: `${dashMatch[1].toUpperCase()}-${dashMatch[2]}`,
+    };
+  }
+  return { blok: 'Umum', nomor: str };
+}
+
+function renderPetaBlok(houses, containerEl, onCardClick) {
+  if (!containerEl) return;
+  if (!houses || houses.length === 0) {
+    containerEl.innerHTML = '<div class="empty-state">Belum ada rumah yang terdaftar.</div>';
+    return;
+  }
+
+  const groups = new Map();
+  houses.forEach((h) => {
+    const info = extractBlokInfo(h.alamat);
+    if (!groups.has(info.blok)) groups.set(info.blok, []);
+    groups.get(info.blok).push({ ...h, _nomor: info.nomor });
+  });
+
+  const sortedBloks = Array.from(groups.keys()).sort((a, b) => a.localeCompare(b));
+  containerEl.innerHTML = sortedBloks.map((blokName) => {
+    const list = groups.get(blokName);
+    const tetapCount = list.filter((x) => x.status === 'Tetap').length;
+    const kontrakCount = list.length - tetapCount;
+    return `
+      <div class="blok-section">
+        <div class="blok-header">
+          <div>
+            <div class="blok-title">${escapeHtml(blokName)}</div>
+            <div class="blok-sub">${list.length} rumah terdaftar • ${tetapCount} Tetap • ${kontrakCount} Kontrak</div>
+          </div>
+          <div style="display:flex; gap:0.75rem; font-size:0.76rem; color:var(--text-muted); align-items:center;">
+            <span style="display:inline-flex; align-items:center; gap:0.3rem;"><span class="house-dot tetap"></span> Tetap</span>
+            <span style="display:inline-flex; align-items:center; gap:0.3rem;"><span class="house-dot kontrak"></span> Kontrak</span>
+          </div>
+        </div>
+        <div class="blok-grid">
+          ${list.map((h) => `
+            <div class="house-card" data-house-id="${escapeHtml(h.id)}" data-house-kk="${escapeHtml(h.kk || '')}">
+              <div class="house-top">
+                <span class="house-no">${escapeHtml(h._nomor)}</span>
+                <span class="house-dot ${h.status === 'Tetap' ? 'tetap' : 'kontrak'}" title="${escapeHtml(h.status)}"></span>
+              </div>
+              <div class="house-owner">${escapeHtml(h.nama)} • ${Number(h.jumlah_anggota || 1)} org</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  containerEl.querySelectorAll('.house-card').forEach((card) => {
+    card.addEventListener('click', () => {
+      if (typeof onCardClick === 'function') {
+        onCardClick(card.dataset.houseId, card.dataset.houseKk);
+      }
+    });
+  });
+}

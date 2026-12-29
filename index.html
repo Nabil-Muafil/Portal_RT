@@ -207,8 +207,12 @@
                     <option value="Perempuan">Perempuan</option>
                   </select>
                 </div>
+                <div class="view-toggle">
+                  <button type="button" class="view-toggle-btn active" data-warga-view="daftar">Daftar</button>
+                  <button type="button" class="view-toggle-btn" data-warga-view="peta">Peta Blok</button>
+                </div>
               </div>
-              <div class="table-wrap">
+              <div class="table-wrap" id="wargaTableWrap">
                 <table>
                   <thead>
                     <tr>
@@ -223,6 +227,7 @@
                   <tbody id="tbodyWarga"></tbody>
                 </table>
               </div>
+              <div id="wargaPetaWrap" style="display:none;"></div>
             </div>
           </div>
         </section>

@@ -281,6 +281,11 @@ function renderWarga() {
       </tr>
     `;
   }).join('');
+
+  renderPetaBlok(filtered, document.getElementById('wargaPetaWrap'), (houseId, houseKk) => {
+    if (useFull && houseKk) showAnggotaKeluarga(houseKk);
+    else showAnggotaKeluargaPublic(Number(houseId));
+  });
 }
 
 window.showAnggotaKeluarga = function (kk) {
@@ -882,6 +887,15 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   ['searchWarga', 'filterStatusWarga', 'filterGenderWarga'].forEach((id) => {
     document.getElementById(id).addEventListener('input', renderWarga);
+  });
+  document.querySelectorAll('[data-warga-view]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-warga-view]').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      const isPeta = btn.dataset.wargaView === 'peta';
+      document.getElementById('wargaTableWrap').style.display = isPeta ? 'none' : 'block';
+      document.getElementById('wargaPetaWrap').style.display = isPeta ? 'block' : 'none';
+    });
   });
   document.getElementById('filterJenisKas').addEventListener('change', renderKeuangan);
   document.getElementById('filterBulanGrafikKas').addEventListener('change', (e) => {

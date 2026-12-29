@@ -316,6 +316,16 @@ function renderWarga() {
       </td>
     </tr>
   `).join('') || '<tr><td colspan="7" class="empty-state">Tidak ada data warga.</td></tr>';
+
+  const houses = filtered
+    .filter((w) => w.hubungan === 'Kepala Keluarga')
+    .map((w) => ({
+      ...w,
+      jumlah_anggota: state.warga.filter((a) => a.kk === w.kk).length,
+    }));
+  renderPetaBlok(houses, document.getElementById('wargaPetaWrap'), (houseId) => {
+    editWarga(Number(houseId));
+  });
 }
 
 function renderLaporan() {
@@ -1467,6 +1477,15 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('filterStatusSurat').addEventListener('change', renderSurat);
   document.getElementById('searchWarga').addEventListener('input', renderWarga);
   document.getElementById('filterStatusWarga').addEventListener('change', renderWarga);
+  document.querySelectorAll('[data-warga-view]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-warga-view]').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      const isPeta = btn.dataset.wargaView === 'peta';
+      document.getElementById('wargaTableWrap').style.display = isPeta ? 'none' : 'block';
+      document.getElementById('wargaPetaWrap').style.display = isPeta ? 'block' : 'none';
+    });
+  });
 
   // Open Modals
   document.getElementById('btnEditIuranNominal').addEventListener('click', () => {
