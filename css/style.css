@@ -3008,3 +3008,53 @@ tbody tr:last-child td {
   0%, 100% { opacity: 1; transform: scale(1); }
   50% { opacity: 0.35; transform: scale(0.75); }
 }
+
+/* Flatpickr Indonesian Date Picker (Light & Dark Mode) */
+.flatpickr-calendar {
+  z-index: 9999 !important;
+  font-family: inherit;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+}
+
+[data-theme="dark"] .flatpickr-calendar {
+  background: #1e293b;
+  border-color: #334155;
+  color: #f1f5f9;
+}
+
+[data-theme="dark"] .flatpickr-calendar .flatpickr-months .flatpickr-month,
+[data-theme="dark"] .flatpickr-calendar .flatpickr-current-month .flatpickr-monthDropdown-months,
+[data-theme="dark"] .flatpickr-calendar .flatpickr-current-month input.cur-year,
+[data-theme="dark"] .flatpickr-calendar .flatpickr-weekdays,
+[data-theme="dark"] .flatpickr-calendar span.flatpickr-weekday {
+  background: #1e293b;
+  color: #e2e8f0;
+  fill: #e2e8f0;
+}
+
+[data-theme="dark"] .flatpickr-calendar .flatpickr-day {
+  color: #e2e8f0;
+}
+
+[data-theme="dark"] .flatpickr-calendar .flatpickr-day:hover,
+[data-theme="dark"] .flatpickr-calendar .flatpickr-day:focus {
+  background: #334155;
+  border-color: #334155;
+}
+
+[data-theme="dark"] .flatpickr-calendar .flatpickr-day.selected {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+[data-theme="dark"] .flatpickr-calendar .flatpickr-day.prevMonthDay,
+[data-theme="dark"] .flatpickr-calendar .flatpickr-day.nextMonthDay {
+  color: #64748b;
+}
+
+.flatpickr-day.selected {
+  background: var(--primary);
+  border-color: var(--primary);
+}

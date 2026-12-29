@@ -715,6 +715,69 @@ function enforceNumericInputs(ids) {
   });
 }
 
+function initIndonesianDatePickers() {
+  if (typeof window === 'undefined' || typeof window.flatpickr !== 'function') return;
+  const inputs = document.querySelectorAll('input[type="date"]');
+  if (!inputs.length) return;
+  const nativeValueDesc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+
+  inputs.forEach((el) => {
+    if (el._flatpickr) return;
+    const fp = window.flatpickr(el, {
+      altInput: true,
+      altFormat: 'd/m/Y',
+      dateFormat: 'Y-m-d',
+      allowInput: true,
+      disableMobile: true,
+      locale: (window.flatpickr.l10ns && window.flatpickr.l10ns.id) ? window.flatpickr.l10ns.id : 'default',
+      altInputClass: el.className,
+      onReady: (_, __, inst) => {
+        if (inst.altInput) {
+          inst.altInput.placeholder = 'dd/mm/yyyy';
+          inst.altInput.style.minWidth = '0';
+          inst.altInput.style.width = '100%';
+          if (el.id) inst.altInput.setAttribute('aria-label', el.id);
+        }
+      },
+    });
+
+    // Sinkronkan saat kode lain mengubah el.value = 'YYYY-MM-DD' atau ''
+    if (nativeValueDesc && nativeValueDesc.get && nativeValueDesc.set) {
+      let syncing = false;
+      Object.defineProperty(el, 'value', {
+        configurable: true,
+        get() {
+          return nativeValueDesc.get.call(this);
+        },
+        set(val) {
+          nativeValueDesc.set.call(this, val);
+          if (syncing) return;
+          syncing = true;
+          try {
+            if (val) fp.setDate(val, false, 'Y-m-d');
+            else fp.clear(false);
+          } catch (e) {}
+          syncing = false;
+        },
+      });
+    }
+
+    const parentForm = el.closest('form');
+    if (parentForm && !parentForm._fpResetHooked) {
+      parentForm._fpResetHooked = true;
+      parentForm.addEventListener('reset', () => {
+        setTimeout(() => {
+          parentForm.querySelectorAll('input[type="date"]').forEach((di) => {
+            if (di._flatpickr && !di.value) di._flatpickr.clear(false);
+          });
+        }, 0);
+      });
+    }
+  });
+}
+
+document.addEventListener('DOMContentLoaded', initIndonesianDatePickers);
+
 if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch((err) => {

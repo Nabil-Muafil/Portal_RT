@@ -2948,7 +2948,31 @@ function initFaqAdminHandlers() {
   }
 }
 
+function formatJam24Input(el) {
+  if (!el) return;
+  el.addEventListener('input', () => {
+    const digits = el.value.replace(/\D/g, '').slice(0, 4);
+    el.value = digits.length >= 3 ? `${digits.slice(0, 2)}:${digits.slice(2)}` : digits;
+  });
+}
+
+function combineDateAndJam24(tgl, jam, defaultJam) {
+  if (!tgl) return { iso: null, error: null };
+  const rawJam = (jam || '').trim() || defaultJam;
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(rawJam)) {
+    return { iso: null, error: 'Format jam harus 24 jam (HH:MM), contoh: 08:00 atau 21:30.' };
+  }
+  const dt = new Date(`${tgl}T${rawJam}:00`);
+  if (Number.isNaN(dt.getTime())) {
+    return { iso: null, error: 'Tanggal atau jam tidak valid.' };
+  }
+  return { iso: dt.toISOString(), error: null };
+}
+
 function initPollingAdminHandlers() {
+  formatJam24Input(document.getElementById('pollingMulaiJam'));
+  formatJam24Input(document.getElementById('pollingSelesaiJam'));
+
   const btnTambah = document.getElementById('btnTambahPolling');
   if (btnTambah) {
     btnTambah.addEventListener('click', () => {
@@ -2963,10 +2987,26 @@ function initPollingAdminHandlers() {
       e.preventDefault();
       const judul = document.getElementById('pollingJudul').value.trim();
       const deskripsi = document.getElementById('pollingDeskripsi').value.trim();
-      const mulaiRaw = document.getElementById('pollingMulai')?.value || '';
-      const selesaiRaw = document.getElementById('pollingSelesai')?.value || '';
-      const mulai_pada = mulaiRaw ? new Date(mulaiRaw).toISOString() : null;
-      const selesai_pada = selesaiRaw ? new Date(selesaiRaw).toISOString() : null;
+      const mulaiRes = combineDateAndJam24(
+        document.getElementById('pollingMulaiTgl')?.value || '',
+        document.getElementById('pollingMulaiJam')?.value || '',
+        '00:00'
+      );
+      if (mulaiRes.error) {
+        alert('Waktu buka: ' + mulaiRes.error);
+        return;
+      }
+      const selesaiRes = combineDateAndJam24(
+        document.getElementById('pollingSelesaiTgl')?.value || '',
+        document.getElementById('pollingSelesaiJam')?.value || '',
+        '23:59'
+      );
+      if (selesaiRes.error) {
+        alert('Waktu tutup: ' + selesaiRes.error);
+        return;
+      }
+      const mulai_pada = mulaiRes.iso;
+      const selesai_pada = selesaiRes.iso;
       if (mulai_pada && selesai_pada && new Date(selesai_pada) <= new Date(mulai_pada)) {
         alert('Waktu tutup otomatis harus lebih akhir dari waktu buka.');
         return;

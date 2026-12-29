@@ -13,7 +13,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=14" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css" />
+  <link rel="stylesheet" href="css/style.css?v=15" />
   <script>try{var t=localStorage.getItem('rt01_theme_v1')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 </head>
 <body>
@@ -1557,13 +1558,21 @@
               <label for="pollingDeskripsi">Keterangan Singkat (Opsional)</label>
               <textarea id="pollingDeskripsi" class="textarea-control" rows="2" placeholder="Tambahkan detail waktu atau catatan bila perlu..."></textarea>
             </div>
-            <div class="form-group">
-              <label for="pollingMulai">Dibuka Otomatis (Opsional)</label>
-              <input type="datetime-local" id="pollingMulai" class="input-control" />
+            <div class="form-group full">
+              <label for="pollingMulaiTgl">Dibuka Otomatis (Opsional)</label>
+              <div style="display:grid; grid-template-columns:minmax(0, 1.5fr) minmax(0, 1fr); gap:0.5rem;">
+                <input type="date" id="pollingMulaiTgl" class="input-control" style="min-width:0; width:100%;" />
+                <input type="text" id="pollingMulaiJam" class="input-control" style="min-width:0; width:100%;" placeholder="08:00" maxlength="5" inputmode="numeric" aria-label="Jam buka (24 jam)" />
+              </div>
+              <div style="font-size:0.73rem; color:var(--text-muted); margin-top:0.2rem;">Format 24 jam (contoh: 08:00)</div>
             </div>
-            <div class="form-group">
-              <label for="pollingSelesai">Ditutup Otomatis (Opsional)</label>
-              <input type="datetime-local" id="pollingSelesai" class="input-control" />
+            <div class="form-group full">
+              <label for="pollingSelesaiTgl">Ditutup Otomatis (Opsional)</label>
+              <div style="display:grid; grid-template-columns:minmax(0, 1.5fr) minmax(0, 1fr); gap:0.5rem;">
+                <input type="date" id="pollingSelesaiTgl" class="input-control" style="min-width:0; width:100%;" />
+                <input type="text" id="pollingSelesaiJam" class="input-control" style="min-width:0; width:100%;" placeholder="21:00" maxlength="5" inputmode="numeric" aria-label="Jam tutup (24 jam)" />
+              </div>
+              <div style="font-size:0.73rem; color:var(--text-muted); margin-top:0.2rem;">Format 24 jam (contoh: 21:00)</div>
             </div>
             <div class="form-group full">
               <label for="pollingOpsi1">Pilihan 1 *</label>
@@ -1601,8 +1610,10 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/supabase.js?v=20261229c"></script>
+  <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+  <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/id.js"></script>
   <script src="js/theme.js"></script>
-  <script src="js/store.js?v=20261229p"></script>
-  <script src="js/admin.js?v=20261229r"></script>
+  <script src="js/store.js?v=20261229q"></script>
+  <script src="js/admin.js?v=20261229s"></script>
 </body>
 </html>
