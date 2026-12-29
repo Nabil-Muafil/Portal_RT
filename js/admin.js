@@ -97,6 +97,8 @@ function renderDashboard() {
   `).join('') || '<div class="empty-state">Tidak ada aduan yang tertunda.</div>';
 }
 
+const adminKasCharts = {};
+
 function renderKeuangan() {
   const { masuk, keluar, saldo } = getSaldoKas(state);
   const nominalIuran = state.iuranNominal || IURAN_NOMINAL;
@@ -128,6 +130,9 @@ function renderKeuangan() {
   `).join('') || '<tr><td colspan="6" class="empty-state">Belum ada transaksi kas.</td></tr>';
 
   renderIuranChecklist();
+  const bulanGrafikEl = document.getElementById('filterBulanGrafikKas');
+  const selectedMonth = populateKasMonthFilter(bulanGrafikEl, state.kas);
+  renderKasCharts(state.kas, selectedMonth, adminKasCharts);
 }
 
 function renderIuranChecklist() {
@@ -1450,6 +1455,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Filters
   document.getElementById('filterJenisKas').addEventListener('change', renderKeuangan);
+  document.getElementById('filterBulanGrafikKas').addEventListener('change', (e) => {
+    renderKasCharts(state.kas, e.target.value, adminKasCharts);
+  });
   document.getElementById('selectBulanIuran').addEventListener('change', renderIuranChecklist);
   document.getElementById('tbodyIuran').addEventListener('click', (e) => {
     const btn = e.target.closest('.btn-toggle-iuran');

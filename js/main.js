@@ -373,6 +373,8 @@ window.showAnggotaKeluargaPublic = async function (kepalaId) {
   `;
 };
 
+const publicKasCharts = {};
+
 function renderKeuangan() {
   const { masuk, keluar, saldo } = getSaldoKas(state);
   const nominalIuran = state.iuranNominal || IURAN_NOMINAL;
@@ -411,6 +413,10 @@ function renderKeuangan() {
       </td>
     </tr>
   `).join('') || '<tr><td colspan="5" class="empty-state">Belum ada transaksi kas.</td></tr>';
+
+  const bulanGrafikEl = document.getElementById('filterBulanGrafikKas');
+  const selectedMonth = populateKasMonthFilter(bulanGrafikEl, state.kas);
+  renderKasCharts(state.kas, selectedMonth, publicKasCharts);
 }
 
 function renderSurat() {
@@ -878,6 +884,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById(id).addEventListener('input', renderWarga);
   });
   document.getElementById('filterJenisKas').addEventListener('change', renderKeuangan);
+  document.getElementById('filterBulanGrafikKas').addEventListener('change', (e) => {
+    renderKasCharts(state.kas, e.target.value, publicKasCharts);
+  });
   document.getElementById('filterStatusSurat').addEventListener('change', renderSurat);
 
   document.getElementById('btnTambahSurat').addEventListener('click', () => {

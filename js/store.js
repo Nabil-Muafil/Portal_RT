@@ -695,3 +695,104 @@ function renderStatusBadge(status) {
   };
   return `<span class="badge ${map[status] || 'badge-neutral'}">${escapeHtml(status)}</span>`;
 }
+
+function populateKasMonthFilter(selectEl, kasList) {
+  if (!selectEl) return '';
+  const prevVal = selectEl.value;
+  const months = Array.from(
+    new Set((kasList || []).map((k) => String(k.tanggal || '').slice(0, 7)).filter((m) => /^\d{4}-\d{2}$/.test(m)))
+  ).sort((a, b) => b.localeCompare(a));
+
+  const currentMonth = getTodayLocalISO().slice(0, 7);
+  if (!months.includes(currentMonth)) months.unshift(currentMonth);
+
+  selectEl.innerHTML = `<option value="">Semua Bulan</option>` + months.map((m) => {
+    const [y, mo] = m.split('-');
+    const label = new Date(Number(y), Number(mo) - 1, 1).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+    return `<option value="${m}">${escapeHtml(label)}</option>`;
+  }).join('');
+
+  if (prevVal && (prevVal === '' || months.includes(prevVal))) {
+    selectEl.value = prevVal;
+  } else {
+    selectEl.value = months[0] || '';
+  }
+  return selectEl.value;
+}
+
+function renderKasCharts(kasList, selectedMonth, chartRegistry) {
+  if (typeof Chart === 'undefined') return;
+  const filtered = (kasList || []).filter((k) => !selectedMonth || String(k.tanggal || '').startsWith(selectedMonth));
+
+  const buildDailySeries = (jenis) => {
+    const map = new Map();
+    filtered
+      .filter((k) => k.jenis === jenis)
+      .sort((a, b) => String(a.tanggal).localeCompare(String(b.tanggal)))
+      .forEach((k) => {
+        const key = formatTanggal(k.tanggal);
+        map.set(key, (map.get(key) || 0) + Number(k.nominal || 0));
+      });
+    return { labels: Array.from(map.keys()), values: Array.from(map.values()) };
+  };
+
+  const buildCategorySeries = (jenis) => {
+    const map = new Map();
+    filtered
+      .filter((k) => k.jenis === jenis)
+      .forEach((k) => {
+        const cat = k.kategori || 'Lain-lain';
+        map.set(cat, (map.get(cat) || 0) + Number(k.nominal || 0));
+      });
+    return { labels: Array.from(map.keys()), values: Array.from(map.values()) };
+  };
+
+  const drawChart = (canvasId, type, labels, values, colors, labelText) => {
+    const canvas = document.getElementById(canvasId);
+    if (!canvas) return;
+    if (chartRegistry[canvasId]) {
+      chartRegistry[canvasId].destroy();
+    }
+    const hasData = labels.length > 0;
+    chartRegistry[canvasId] = new Chart(canvas, {
+      type,
+      data: {
+        labels: hasData ? labels : ['Belum ada data'],
+        datasets: [{
+          label: labelText,
+          data: hasData ? values : [0],
+          backgroundColor: hasData ? colors : ['#e2e8f0'],
+          borderRadius: type === 'bar' ? 6 : 0,
+        }],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: type === 'pie', position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => `${ctx.label}: ${formatRupiah(ctx.raw)}`,
+            },
+          },
+        },
+        scales: type === 'bar' ? {
+          y: { beginAtZero: true, ticks: { callback: (v) => 'Rp ' + Number(v).toLocaleString('id-ID') } },
+        } : undefined,
+      },
+    });
+  };
+
+  const masukBar = buildDailySeries('Masuk');
+  const keluarBar = buildDailySeries('Keluar');
+  const masukPie = buildCategorySeries('Masuk');
+  const keluarPie = buildCategorySeries('Keluar');
+
+  const piePaletteIn = ['#0f766e', '#14b8a6', '#16a34a', '#22c55e', '#0284c7', '#6366f1'];
+  const piePaletteOut = ['#dc2626', '#f97316', '#eab308', '#e11d48', '#8b5cf6', '#64748b'];
+
+  drawChart('chartPemasukanBar', 'bar', masukBar.labels, masukBar.values, '#16a34a', 'Pemasukan');
+  drawChart('chartPengeluaranBar', 'bar', keluarBar.labels, keluarBar.values, '#dc2626', 'Pengeluaran');
+  drawChart('chartPemasukanPie', 'pie', masukPie.labels, masukPie.values, piePaletteIn, 'Kategori Pemasukan');
+  drawChart('chartPengeluaranPie', 'pie', keluarPie.labels, keluarPie.values, piePaletteOut, 'Kategori Pengeluaran');
+}

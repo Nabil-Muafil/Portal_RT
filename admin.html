@@ -157,6 +157,36 @@
             <div class="card">
               <div class="card-header">
                 <div>
+                  <div class="card-title">Grafik Performa & Kategori Kas RT</div>
+                  <div class="card-subtitle">Visualisasi pemasukan dan pengeluaran kas berdasarkan bulan</div>
+                </div>
+                <select class="select-control" id="filterBulanGrafikKas"></select>
+              </div>
+              <div class="card-body">
+                <div class="grid-2" style="gap:1.25rem;">
+                  <div style="border:1px solid var(--border); border-radius:10px; padding:1rem; background:var(--surface-muted);">
+                    <div style="font-weight:700; font-size:0.9rem; margin-bottom:0.65rem; color:var(--success);">Performa Pemasukan</div>
+                    <div style="height:220px;"><canvas id="chartPemasukanBar"></canvas></div>
+                  </div>
+                  <div style="border:1px solid var(--border); border-radius:10px; padding:1rem; background:var(--surface-muted);">
+                    <div style="font-weight:700; font-size:0.9rem; margin-bottom:0.65rem; color:var(--danger);">Performa Pengeluaran</div>
+                    <div style="height:220px;"><canvas id="chartPengeluaranBar"></canvas></div>
+                  </div>
+                  <div style="border:1px solid var(--border); border-radius:10px; padding:1rem; background:var(--surface-muted);">
+                    <div style="font-weight:700; font-size:0.9rem; margin-bottom:0.65rem; color:var(--success);">Kategori Pemasukan</div>
+                    <div style="height:220px;"><canvas id="chartPemasukanPie"></canvas></div>
+                  </div>
+                  <div style="border:1px solid var(--border); border-radius:10px; padding:1rem; background:var(--surface-muted);">
+                    <div style="font-weight:700; font-size:0.9rem; margin-bottom:0.65rem; color:var(--danger);">Kategori Pengeluaran</div>
+                    <div style="height:220px;"><canvas id="chartPengeluaranPie"></canvas></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
                   <div class="card-title">Transaksi Kas RT</div>
                   <div class="card-subtitle">Catat pemasukan atau pengeluaran uang kas RT</div>
                 </div>
@@ -612,6 +642,7 @@
                 <option value="Perbaikan Fasilitas">Perbaikan Fasilitas</option>
                 <option value="Dana Sosial">Dana Sosial</option>
                 <option value="Operasional RT">Operasional RT</option>
+                <option value="Lain-lain">Lain-lain</option>
               </select>
             </div>
             <div class="form-group">
@@ -1195,6 +1226,7 @@
   <div class="toast-container" id="toastContainer"></div>
 
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/supabase.js?v=20261229c"></script>
   <script src="js/store.js?v=20261229c"></script>
