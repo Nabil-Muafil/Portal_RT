@@ -30,7 +30,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=10" />
+  <link rel="stylesheet" href="css/style.css?v=11" />
   <script>try{var t=localStorage.getItem('rt01_theme_v1')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 </head>
 <body>
@@ -189,7 +189,7 @@
             </button>
           </div>
           <div class="grid-2">
-            <div class="card">
+            <div class="card scroll-reveal">
               <div class="card-header">
                 <div>
                   <div class="card-title">Pengumuman Terbaru</div>
@@ -202,7 +202,7 @@
               </div>
             </div>
 
-            <div class="card">
+            <div class="card scroll-reveal reveal-delay-1">
               <div class="card-header">
                 <div>
                   <div class="card-title">Acara Terdekat</div>
@@ -216,7 +216,7 @@
             </div>
           </div>
 
-          <div class="card" style="margin-bottom:1.15rem;">
+          <div class="card scroll-reveal" style="margin-bottom:1.15rem;">
             <div class="card-header">
               <div>
                 <div class="card-title">Jadwal Ronda Hari Ini</div>
@@ -226,9 +226,9 @@
             <div class="card-body" id="dashboardRonda"></div>
           </div>
 
-          <div class="stats-grid" id="dashboardStats"></div>
+          <div class="stats-grid scroll-reveal" id="dashboardStats"></div>
 
-          <div class="card">
+          <div class="card scroll-reveal">
             <div class="card-header">
               <div>
                 <div class="card-title">Ringkasan Demografi & Iuran</div>
@@ -238,7 +238,7 @@
             <div class="card-body" id="dashboardDemografi"></div>
           </div>
 
-          <div id="dashboardQuickContacts"></div>
+          <div class="scroll-reveal" id="dashboardQuickContacts"></div>
         </section>
 
         <!-- 2. DIREKTORI WARGA (READ-ONLY UNTUK USER BIASA) -->
@@ -923,6 +923,6 @@
 
   <script src="js/theme.js"></script>
   <script src="js/store.js?v=20261229n"></script>
-  <script src="js/main.js?v=20261229t"></script>
+  <script src="js/main.js?v=20261229u"></script>
 </body>
 </html>

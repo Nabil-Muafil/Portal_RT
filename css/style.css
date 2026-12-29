@@ -2664,3 +2664,28 @@ tbody tr:last-child td {
     font-size: 0.71rem;
   }
 }
+
+/* Lightweight Scroll Reveal (Khusus Beranda Warga) */
+.scroll-reveal {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.42s ease-out, transform 0.42s ease-out;
+  will-change: opacity, transform;
+}
+
+.scroll-reveal.reveal-delay-1 {
+  transition-delay: 0.08s;
+}
+
+.scroll-reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll-reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}

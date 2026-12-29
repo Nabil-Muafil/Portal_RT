@@ -1646,9 +1646,31 @@ document.addEventListener('DOMContentLoaded', async () => {
     const page = window.location.hash.replace('#', '') || 'dashboard';
     navigateTo(page, false);
   });
+  initScrollReveal();
   await refreshPublicData();
   setupRealtimeUpdates();
 });
+
+function initScrollReveal() {
+  const targets = document.querySelectorAll('.scroll-reveal');
+  if (!targets.length) return;
+  if (!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    targets.forEach((el) => el.classList.add('is-visible'));
+    return;
+  }
+  const observer = new IntersectionObserver(
+    (entries, obs) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-visible');
+          obs.unobserve(entry.target);
+        }
+      });
+    },
+    { threshold: 0.1, rootMargin: '0px 0px -24px 0px' }
+  );
+  targets.forEach((el) => observer.observe(el));
+}
 
 let publicRealtimeChannel = null;
 
