@@ -79,6 +79,10 @@ function navigateTo(page, updateHash = true) {
   if (mt) mt.classList.remove('is-open');
   if (sc) sc.classList.remove('is-open');
   renderAll();
+  const activeSec = document.getElementById(`page-${target}`);
+  if (activeSec && typeof initScrollReveal === 'function') {
+    initScrollReveal(activeSec);
+  }
 }
 
 function updateBadges() {
@@ -1651,25 +1655,47 @@ document.addEventListener('DOMContentLoaded', async () => {
   setupRealtimeUpdates();
 });
 
-function initScrollReveal() {
-  const targets = document.querySelectorAll('.scroll-reveal');
+let scrollRevealObserver = null;
+
+function initScrollReveal(scope = document) {
+  const root = scope || document;
+  // Di halaman selain Beranda, otomatis tandai kartu utama & stats-grid agar ikut animasi halus
+  const sectionEl = root.classList?.contains('page-section') ? root : null;
+  if (sectionEl && sectionEl.id !== 'page-dashboard') {
+    sectionEl.querySelectorAll('.card, .stats-grid').forEach((el) => {
+      if (!el.closest('.modal-backdrop') && !el.classList.contains('scroll-reveal')) {
+        el.classList.add('scroll-reveal');
+      }
+    });
+  }
+
+  const targets = Array.from(root.querySelectorAll('.scroll-reveal')).filter(
+    (el) => !el.classList.contains('is-visible')
+  );
   if (!targets.length) return;
+
   if (!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     targets.forEach((el) => el.classList.add('is-visible'));
     return;
   }
-  const observer = new IntersectionObserver(
-    (entries, obs) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('is-visible');
-          obs.unobserve(entry.target);
-        }
-      });
-    },
-    { threshold: 0.1, rootMargin: '0px 0px -24px 0px' }
-  );
-  targets.forEach((el) => observer.observe(el));
+
+  if (!scrollRevealObserver) {
+    scrollRevealObserver = new IntersectionObserver(
+      (entries, obs) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible');
+            obs.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.08, rootMargin: '0px 0px -20px 0px' }
+    );
+  }
+
+  requestAnimationFrame(() => {
+    targets.forEach((el) => scrollRevealObserver.observe(el));
+  });
 }
 
 let publicRealtimeChannel = null;
