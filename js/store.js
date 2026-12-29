@@ -62,6 +62,7 @@ function mapWargaFromDb(r) {
     status: r.status || 'Tetap',
     hp: r.hp || '',
     alamat: r.alamat || '',
+    tgl_lahir: r.tgl_lahir || '',
   };
 }
 
@@ -75,7 +76,24 @@ function mapWargaToDb(w) {
     status: w.status,
     hp: w.hp || '',
     alamat: w.alamat,
+    tgl_lahir: w.tgl_lahir || null,
   };
+}
+
+function hitungUmur(tglLahir) {
+  if (!tglLahir) return null;
+  const parts = String(tglLahir).split('-');
+  if (parts.length !== 3) return null;
+  const birth = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  if (Number.isNaN(birth.getTime())) return null;
+  const today = new Date();
+  if (birth > today) return null;
+  let age = today.getFullYear() - birth.getFullYear();
+  const m = today.getMonth() - birth.getMonth();
+  if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) {
+    age -= 1;
+  }
+  return age >= 0 ? age : null;
 }
 
 function mapPengumumanFromDb(r) {

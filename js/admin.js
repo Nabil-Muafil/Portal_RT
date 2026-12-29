@@ -653,11 +653,13 @@ function renderPendaftaranWarga() {
       `
       : `<button class="btn btn-danger-outline btn-sm" onclick="deletePendaftaranWarga(${p.id})">Hapus</button>`;
 
+    const umur = typeof hitungUmur === 'function' ? hitungUmur(p.tgl_lahir) : null;
+    const umurLabel = umur !== null ? ` • ${umur} thn` : '';
     return `
       <tr>
         <td>
           <div style="font-weight:700;">${escapeHtml(p.nama)}</div>
-          <div style="font-size:0.78rem; color:var(--text-muted);">NIK: ${escapeHtml(p.nik)}</div>
+          <div style="font-size:0.78rem; color:var(--text-muted);">NIK: ${escapeHtml(p.nik)}${umurLabel}</div>
         </td>
         <td>
           <div><code>${escapeHtml(p.kk)}</code></div>
@@ -2543,6 +2545,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           hp: item.hp || '',
           alamat: item.alamat,
           gender: item.gender,
+          tgl_lahir: item.tgl_lahir || null,
           hubungan,
           status,
         });

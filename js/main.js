@@ -1290,6 +1290,21 @@ document.addEventListener('DOMContentLoaded', async () => {
       draftInfoEl.textContent = `Draft tersimpan di perangkat ini • ${formatChatWaktu(savedAt)}`;
     };
 
+    const umurPreviewEl = document.getElementById('daftarUmurPreview');
+    const tglLahirEl = document.getElementById('daftarTglLahir');
+
+    const updateUmurPreview = () => {
+      if (!umurPreviewEl || !tglLahirEl) return;
+      const umur = typeof hitungUmur === 'function' ? hitungUmur(tglLahirEl.value) : null;
+      umurPreviewEl.textContent = umur !== null ? `Umur: ${umur} tahun` : '';
+    };
+
+    if (tglLahirEl) {
+      tglLahirEl.max = getTodayLocalISO();
+      tglLahirEl.addEventListener('input', updateUmurPreview);
+      tglLahirEl.addEventListener('change', updateUmurPreview);
+    }
+
     const readFormValues = () => ({
       nama: document.getElementById('daftarNama').value.trim(),
       nik: document.getElementById('daftarNik').value.trim(),
@@ -1299,6 +1314,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       gender: document.getElementById('daftarGender').value,
       hubungan: document.getElementById('daftarHubungan').value,
       status_tinggal: document.getElementById('daftarStatus').value,
+      tgl_lahir: tglLahirEl ? tglLahirEl.value : '',
     });
 
     const loadDraftWarga = () => {
@@ -1315,6 +1331,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (draft.gender) document.getElementById('daftarGender').value = draft.gender;
         if (draft.hubungan) document.getElementById('daftarHubungan').value = draft.hubungan;
         if (draft.status_tinggal) document.getElementById('daftarStatus').value = draft.status_tinggal;
+        if (draft.tgl_lahir && tglLahirEl) tglLahirEl.value = draft.tgl_lahir;
+        updateUmurPreview();
         updateDraftInfo(draft.savedAt);
       } catch (e) {
         console.warn('Gagal memuat draft pendaftaran warga:', e);
@@ -1393,7 +1411,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         return;
       }
 
-      const { nama, nik, kk, hp, alamat, gender, hubungan, status_tinggal } = readFormValues();
+      const { nama, nik, kk, hp, alamat, gender, hubungan, status_tinggal, tgl_lahir } = readFormValues();
 
       if (!/^\d{16}$/.test(nik) || !/^\d{16}$/.test(kk)) {
         showSuratAlert({
@@ -1421,6 +1439,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           gender,
           hubungan,
           status_tinggal,
+          tgl_lahir: tgl_lahir || null,
           status: 'Menunggu',
         });
         if (error) throw error;
