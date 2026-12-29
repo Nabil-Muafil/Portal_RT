@@ -1104,14 +1104,53 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('laporanFotoPreview').style.display = 'none';
   });
 
+  function showSuratAlert({ title, message, tips = [], showContact = false }) {
+    const titleEl = document.getElementById('suratAlertTitle');
+    const descEl = document.getElementById('suratAlertDesc');
+    const tipsEl = document.getElementById('suratAlertTips');
+    const contactBtn = document.getElementById('btnSuratAlertContact');
+
+    if (titleEl) titleEl.textContent = title || 'Pengajuan Belum Bisa Dikirim';
+    if (descEl) descEl.textContent = message || 'Terjadi kendala saat memproses pengajuan surat.';
+    if (tipsEl) {
+      if (tips.length > 0) {
+        tipsEl.style.display = 'block';
+        tipsEl.innerHTML = `<strong>Yang perlu dicek:</strong><ul>${tips.map((t) => `<li>${escapeHtml(t)}</li>`).join('')}</ul>`;
+      } else {
+        tipsEl.style.display = 'none';
+        tipsEl.innerHTML = '';
+      }
+    }
+    if (contactBtn) {
+      contactBtn.style.display = showContact ? 'inline-flex' : 'none';
+    }
+    openModal('modalSuratAlert');
+  }
+
+  const btnSuratAlertContact = document.getElementById('btnSuratAlertContact');
+  if (btnSuratAlertContact) {
+    btnSuratAlertContact.addEventListener('click', () => {
+      closeModal('modalSuratAlert');
+      closeModal('modalSurat');
+      navigateTo('pengurus');
+    });
+  }
+
   document.getElementById('formSurat').addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!pendingSuratKtpFile) {
-      alert('Foto syarat KTP wajib diunggah.');
+      showSuratAlert({
+        title: 'Foto KTP Wajib Diunggah',
+        message: 'Lampirkan foto KTP pemohon terlebih dahulu agar pengurus RT dapat memverifikasi pengajuan surat Anda.',
+        tips: ['Pilih foto KTP yang jelas dan tidak buram', 'Format gambar (JPG/PNG) sesuai kolom unggah'],
+      });
       return;
     }
     if (typeof sb === 'undefined') {
-      alert('Koneksi Supabase belum tersedia.');
+      showSuratAlert({
+        title: 'Koneksi Server Terputus',
+        message: 'Portal belum terhubung ke server Supabase. Silakan muat ulang halaman dan coba lagi.',
+      });
       return;
     }
     const submitBtn = e.target.querySelector('button[type="submit"]');
@@ -1132,7 +1171,16 @@ document.addEventListener('DOMContentLoaded', async () => {
         throw new Error('Gagal memverifikasi data warga: ' + (verifyErr.message || 'Periksa koneksi Supabase.'));
       }
       if (!isRegistered) {
-        alert('Pengajuan gagal: Nama dan NIK tidak ditemukan di daftar warga RT 01 RW 06. Pastikan ejaan nama sesuai KTP/KK atau hubungi pengurus RT jika data belum terdaftar.');
+        showSuratAlert({
+          title: 'Data Warga Tidak Ditemukan',
+          message: 'Pengajuan surat belum bisa diproses karena kombinasi Nama dan NIK Anda tidak cocok dengan data warga RT 01 RW 06.',
+          tips: [
+            'Pastikan 16 digit NIK sesuai yang tertera di KTP',
+            'Pastikan ejaan Nama Lengkap sama persis dengan data KK',
+            'Jika baru pindah atau belum terdata, hubungi Pengurus RT',
+          ],
+          showContact: true,
+        });
         return;
       }
 
@@ -1164,7 +1212,11 @@ document.addEventListener('DOMContentLoaded', async () => {
       renderAll();
       showToast('Pengajuan surat berhasil dikirim ke Admin RT.');
     } catch (err) {
-      alert('Gagal mengajukan surat: ' + (err.message || 'Terjadi kesalahan.'));
+      showSuratAlert({
+        title: 'Pengajuan Surat Gagal Dikirim',
+        message: err.message || 'Terjadi kesalahan saat mengirim pengajuan surat. Silakan coba lagi.',
+        showContact: true,
+      });
     } finally {
       submitBtn.disabled = false;
       submitBtn.textContent = origText;
