@@ -264,23 +264,24 @@ function renderWarga() {
   const useFull = state.warga.length > 0;
   const sourceList = useFull
     ? state.warga
-        .filter((w) => w.hubungan === 'Kepala Keluarga')
+        .filter((w) => w.hubungan === 'Kepala Keluarga' || w.hubungan === 'Istri')
         .map((w) => ({
           id: w.id,
           nama: w.nama,
+          hubungan: w.hubungan,
           gender: w.gender,
           alamat: w.alamat,
           status: w.status,
           kk: w.kk,
           jumlah_anggota: state.warga.filter((a) => a.kk === w.kk).length,
           anggota_info: state.warga
-            .filter((a) => a.kk === w.kk && a.hubungan !== 'Kepala Keluarga')
+            .filter((a) => a.kk === w.kk && a.id !== w.id)
             .map((a) => ({ nama: a.nama, hubungan: a.hubungan })),
         }))
     : (state.direktoriWarga || []);
 
   if (!sourceList.length) {
-    tbody.innerHTML = '<tr><td colspan="6" class="empty-state">Belum ada data kepala keluarga.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="6" class="empty-state">Belum ada data warga.</td></tr>';
     return;
   }
 
@@ -294,7 +295,7 @@ function renderWarga() {
       const matchedAnggota = q
         ? anggotaList.filter((a) => String(a.nama || '').toLowerCase().includes(q))
         : [];
-      const matchDirect = !q || [w.nama, w.alamat].some((v) => String(v || '').toLowerCase().includes(q));
+      const matchDirect = !q || [w.nama, w.alamat, w.hubungan].some((v) => String(v || '').toLowerCase().includes(q));
       const matchQ = matchDirect || matchedAnggota.length > 0;
       const matchStatus = !statusFilter || w.status === statusFilter;
       const matchGender = !genderFilter || w.gender === genderFilter;
@@ -303,7 +304,7 @@ function renderWarga() {
     .filter(Boolean);
 
   if (!filtered.length) {
-    tbody.innerHTML = '<tr><td colspan="6" class="empty-state">Tidak ada data kepala keluarga atau anggota yang cocok.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="6" class="empty-state">Tidak ada data kepala keluarga, istri, atau anggota yang cocok.</td></tr>';
     return;
   }
 
@@ -312,12 +313,15 @@ function renderWarga() {
     const clickAttr = useFull && w.kk
       ? `style="cursor:pointer;" onclick="showAnggotaKeluarga('${escapeHtml(w.kk)}')" title="Klik untuk melihat anggota keluarga"`
       : `style="cursor:pointer;" onclick="showAnggotaKeluargaPublic(${Number(w.id)})" title="Klik untuk melihat anggota keluarga"`;
+    const roleSub = w.hubungan
+      ? `<div style="font-size:0.76rem; font-weight:500; color:var(--text-muted); margin-top:0.12rem;">${escapeHtml(w.hubungan)}</div>`
+      : '';
     const matchedSub = w._matchedAnggota && w._matchedAnggota.length > 0
       ? `<div style="font-size:0.78rem; font-weight:500; color:var(--primary); margin-top:0.18rem;">Cocok anggota: ${w._matchedAnggota.map((a) => `${escapeHtml(a.nama)} (${escapeHtml(a.hubungan || 'Anggota')})`).join(', ')}</div>`
       : '';
     return `
       <tr ${clickAttr}>
-        <td><div style="font-weight:700;">${escapeHtml(w.nama)}</div>${matchedSub}</td>
+        <td><div style="font-weight:700;">${escapeHtml(w.nama)}</div>${roleSub}${matchedSub}</td>
         <td><code>${escapeHtml(kkVal ? maskLeadingDigits(kkVal) : '-')}</code></td>
         <td>${w.gender === 'Laki-laki' ? 'L' : 'P'}</td>
         <td>${escapeHtml(w.alamat)}</td>
@@ -327,7 +331,16 @@ function renderWarga() {
     `;
   }).join('');
 
-  renderPetaBlok(filtered, document.getElementById('wargaPetaWrap'), (houseId, houseKk) => {
+  // Hindari kartu rumah ganda di Peta Blok untuk KK yang sama
+  const seenHouseKeys = new Set();
+  const uniqueHouses = filtered.filter((w) => {
+    const key = (w.kk || w.no_kk || w.alamat || String(w.id)).trim().toLowerCase();
+    if (seenHouseKeys.has(key)) return false;
+    seenHouseKeys.add(key);
+    return true;
+  });
+
+  renderPetaBlok(uniqueHouses, document.getElementById('wargaPetaWrap'), (houseId, houseKk) => {
     if (useFull && houseKk) showAnggotaKeluarga(houseKk);
     else showAnggotaKeluargaPublic(Number(houseId));
   });
