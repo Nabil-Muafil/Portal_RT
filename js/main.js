@@ -262,22 +262,40 @@ function renderDashboard() {
 function renderWarga() {
   const tbody = document.getElementById('tbodyWarga');
   const useFull = state.warga.length > 0;
+  const kepalaKkSet = new Set(
+    state.warga
+      .filter((w) => w.hubungan === 'Kepala Keluarga' && String(w.kk || '').trim() !== '')
+      .map((w) => String(w.kk).trim())
+  );
   const sourceList = useFull
     ? state.warga
-        .filter((w) => w.hubungan === 'Kepala Keluarga' || w.hubungan === 'Istri')
-        .map((w) => ({
-          id: w.id,
-          nama: w.nama,
-          hubungan: w.hubungan,
-          gender: w.gender,
-          alamat: w.alamat,
-          status: w.status,
-          kk: w.kk,
-          jumlah_anggota: state.warga.filter((a) => a.kk === w.kk).length,
-          anggota_info: state.warga
-            .filter((a) => a.kk === w.kk && a.id !== w.id)
-            .map((a) => ({ nama: a.nama, hubungan: a.hubungan })),
-        }))
+        .filter((w) => {
+          if (w.hubungan === 'Kepala Keluarga') return true;
+          if (w.hubungan === 'Istri') {
+            const kkKey = String(w.kk || '').trim();
+            return !kkKey || !kepalaKkSet.has(kkKey);
+          }
+          return false;
+        })
+        .map((w) => {
+          const kkKey = String(w.kk || '').trim();
+          const anggotaSamaKk = kkKey
+            ? state.warga.filter((a) => String(a.kk || '').trim() === kkKey)
+            : [w];
+          return {
+            id: w.id,
+            nama: w.nama,
+            hubungan: w.hubungan,
+            gender: w.gender,
+            alamat: w.alamat,
+            status: w.status,
+            kk: w.kk,
+            jumlah_anggota: anggotaSamaKk.length,
+            anggota_info: anggotaSamaKk
+              .filter((a) => a.id !== w.id)
+              .map((a) => ({ nama: a.nama, hubungan: a.hubungan })),
+          };
+        })
     : (state.direktoriWarga || []);
 
   if (!sourceList.length) {
@@ -368,14 +386,18 @@ window.showAnggotaKeluarga = function (kk) {
           </tr>
         </thead>
         <tbody>
-          ${anggota.map((a) => `
+          ${anggota.map((a) => {
+            const umur = typeof hitungUmur === 'function' ? hitungUmur(a.tgl_lahir) : null;
+            const umurSub = umur !== null ? `<div style="font-size:0.75rem; color:var(--text-muted); font-weight:500;">${umur} tahun</div>` : '';
+            return `
             <tr>
-              <td style="font-weight:700;">${escapeHtml(a.nama)}</td>
+              <td><div style="font-weight:700;">${escapeHtml(a.nama)}</div>${umurSub}</td>
               <td>${escapeHtml(getHubunganLabel(a, state.warga))}</td>
               <td>${a.gender === 'Laki-laki' ? 'L' : 'P'}</td>
               <td><span class="badge ${a.status === 'Tetap' ? 'badge-teal' : 'badge-warning'}">${escapeHtml(a.status)}</span></td>
             </tr>
-          `).join('')}
+          `;
+          }).join('')}
         </tbody>
       </table>
     </div>
@@ -422,14 +444,18 @@ window.showAnggotaKeluargaPublic = async function (kepalaId) {
           </tr>
         </thead>
         <tbody>
-          ${anggota.map((a) => `
+          ${anggota.map((a) => {
+            const umur = typeof hitungUmur === 'function' ? hitungUmur(a.tgl_lahir) : null;
+            const umurSub = umur !== null ? `<div style="font-size:0.75rem; color:var(--text-muted); font-weight:500;">${umur} tahun</div>` : '';
+            return `
             <tr>
-              <td style="font-weight:700;">${escapeHtml(a.nama)}</td>
+              <td><div style="font-weight:700;">${escapeHtml(a.nama)}</div>${umurSub}</td>
               <td>${escapeHtml(a.hubungan)}</td>
               <td>${a.gender === 'Laki-laki' ? 'L' : 'P'}</td>
               <td><span class="badge ${a.status === 'Tetap' ? 'badge-teal' : 'badge-warning'}">${escapeHtml(a.status)}</span></td>
             </tr>
-          `).join('')}
+          `;
+          }).join('')}
         </tbody>
       </table>
     </div>

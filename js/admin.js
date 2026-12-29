@@ -344,11 +344,14 @@ function renderWarga() {
     return matchQ && matchStatus;
   });
 
-  document.getElementById('tbodyWarga').innerHTML = filtered.map((w) => `
+  document.getElementById('tbodyWarga').innerHTML = filtered.map((w) => {
+    const umur = typeof hitungUmur === 'function' ? hitungUmur(w.tgl_lahir) : null;
+    const umurSub = umur !== null ? `<div style="font-size:0.74rem; color:var(--text-muted);">${umur} th</div>` : '';
+    return `
     <tr>
       <td><div style="font-weight:700;">${escapeHtml(w.nama)}</div><div style="font-size:0.78rem; color:var(--text-muted);">NIK: ${escapeHtml(w.nik)}</div></td>
       <td><div>${escapeHtml(w.kk)}</div><div style="font-size:0.78rem; color:var(--text-muted);">${escapeHtml(getHubunganLabel(w, state.warga))}</div></td>
-      <td>${w.gender === 'Laki-laki' ? 'L' : 'P'}</td>
+      <td><div>${w.gender === 'Laki-laki' ? 'L' : 'P'}</div>${umurSub}</td>
       <td>${escapeHtml(w.alamat)}</td>
       <td><span class="badge ${w.status === 'Tetap' ? 'badge-teal' : 'badge-warning'}">${escapeHtml(w.status)}</span></td>
       <td>${escapeHtml(w.hp || '-')}</td>
@@ -359,7 +362,8 @@ function renderWarga() {
         </div>
       </td>
     </tr>
-  `).join('') || '<tr><td colspan="7" class="empty-state">Tidak ada data warga.</td></tr>';
+  `;
+  }).join('') || '<tr><td colspan="7" class="empty-state">Tidak ada data warga.</td></tr>';
 
   const houses = filtered
     .filter((w) => w.hubungan === 'Kepala Keluarga')
@@ -1308,6 +1312,13 @@ window.editWarga = function (id) {
   document.getElementById('wargaGender').value = w.gender;
   document.getElementById('wargaStatus').value = w.status;
   document.getElementById('wargaHp').value = w.hp;
+  const tglInput = document.getElementById('wargaTglLahir');
+  const umurPrev = document.getElementById('wargaUmurPreview');
+  if (tglInput) tglInput.value = w.tgl_lahir || '';
+  if (umurPrev) {
+    const u = typeof hitungUmur === 'function' ? hitungUmur(w.tgl_lahir) : null;
+    umurPrev.textContent = u !== null ? `Umur: ${u} tahun` : '';
+  }
   document.getElementById('wargaAlamat').value = w.alamat;
   openModal('modalWarga');
 };
@@ -1864,6 +1875,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('btnTambahWarga').addEventListener('click', () => {
     document.getElementById('formWarga').reset();
     document.getElementById('wargaId').value = '';
+    const umurPrev = document.getElementById('wargaUmurPreview');
+    if (umurPrev) umurPrev.textContent = '';
     document.getElementById('modalWargaTitle').textContent = 'Tambah Data Warga';
     openModal('modalWarga');
   });
@@ -2476,6 +2489,17 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
+  const wargaTglEl = document.getElementById('wargaTglLahir');
+  const wargaUmurPrev = document.getElementById('wargaUmurPreview');
+  if (wargaTglEl && wargaUmurPrev) {
+    const syncWargaUmur = () => {
+      const u = typeof hitungUmur === 'function' ? hitungUmur(wargaTglEl.value) : null;
+      wargaUmurPrev.textContent = u !== null ? `Umur: ${u} tahun` : '';
+    };
+    wargaTglEl.addEventListener('input', syncWargaUmur);
+    wargaTglEl.addEventListener('change', syncWargaUmur);
+  }
+
   document.getElementById('formWarga').addEventListener('submit', async (e) => {
     e.preventDefault();
     const idVal = document.getElementById('wargaId').value;
@@ -2488,6 +2512,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       status: document.getElementById('wargaStatus').value,
       hp: document.getElementById('wargaHp').value.trim(),
       alamat: document.getElementById('wargaAlamat').value.trim(),
+      tgl_lahir: document.getElementById('wargaTglLahir')?.value || null,
     });
 
     try {
