@@ -477,26 +477,32 @@ window.addEventListener('beforeinstallprompt', (e) => {
   if (btn && !isRunningAsPwa()) btn.style.display = 'inline-flex';
 });
 
-window.addEventListener('appinstalled', () => {
-  deferredInstallPrompt = null;
+function hidePwaFooterActions() {
+  const actionsEl = document.getElementById('pwaFooterActions');
+  if (actionsEl) actionsEl.style.display = 'none';
   const btn = document.getElementById('btnInstallPwa');
   if (btn) btn.style.display = 'none';
+}
+
+window.addEventListener('appinstalled', () => {
+  deferredInstallPrompt = null;
+  hidePwaFooterActions();
 });
 
 document.addEventListener('DOMContentLoaded', () => {
   const btnInstall = document.getElementById('btnInstallPwa');
-  if (!btnInstall) return;
   if (isRunningAsPwa()) {
-    btnInstall.style.display = 'none';
+    hidePwaFooterActions();
     return;
   }
+  if (!btnInstall) return;
   btnInstall.addEventListener('click', async () => {
     if (deferredInstallPrompt) {
       deferredInstallPrompt.prompt();
       const choice = await deferredInstallPrompt.userChoice;
       deferredInstallPrompt = null;
       if (choice && choice.outcome === 'accepted') {
-        btnInstall.style.display = 'none';
+        hidePwaFooterActions();
       }
       return;
     }
