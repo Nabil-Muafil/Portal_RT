@@ -281,7 +281,8 @@ function renderSurat() {
         </select>
       </td>
       <td>
-        <div style="display:flex; gap:0.35rem;">
+        <div style="display:flex; gap:0.35rem; flex-wrap:wrap;">
+          ${s.ktp_url ? `<button class="btn btn-outline btn-sm" onclick="previewLampiran('${escapeHtml(s.ktp_url)}', 'ktp-${escapeHtml(s.nik)}.jpg', 'Foto KTP Pemohon')">Lihat KTP</button>` : ''}
           <button class="btn btn-outline btn-sm" onclick="previewSurat(${s.id})">Cetak</button>
           <button class="btn btn-danger-outline btn-sm" onclick="deleteSurat(${s.id})">Hapus</button>
         </div>
@@ -1377,6 +1378,7 @@ window.deleteAdmin = function (id) {
 document.addEventListener('DOMContentLoaded', async () => {
   document.querySelectorAll('form').forEach((el) => el.setAttribute('autocomplete', 'off'));
   document.querySelectorAll('input').forEach((el) => el.setAttribute('autocomplete', 'one-time-code'));
+  enforceNumericInputs(['wargaNik', 'wargaKk', 'wargaHp', 'suratNik', 'pengurusHp']);
 
   if (typeof sb === 'undefined') {
     alert('Koneksi Supabase belum tersedia.');
@@ -1601,6 +1603,28 @@ document.addEventListener('DOMContentLoaded', async () => {
     } catch (err) {
       alert(err.message || 'Gagal memproses file.');
       e.target.value = '';
+    }
+  });
+
+  document.getElementById('btnAturNomorSurat').addEventListener('click', () => {
+    document.getElementById('inputNomorAwalSurat').value = state.suratNextNumber || 1;
+    openModal('modalNomorSurat');
+  });
+
+  document.getElementById('formNomorSurat').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const val = Number(document.getElementById('inputNomorAwalSurat').value);
+    if (val < 1) return;
+    try {
+      const { error } = await sb
+        .from('pengaturan')
+        .upsert({ key: 'surat_next_number', value: String(val) }, { onConflict: 'key' });
+      if (error) throw error;
+      closeModal('modalNomorSurat');
+      await refreshAdminData();
+      showToast(`Nomor urut surat berikutnya diatur ke ${String(val).padStart(3, '0')}.`);
+    } catch (err) {
+      alert('Gagal menyimpan nomor awal surat: ' + (err.message || 'Terjadi kesalahan.'));
     }
   });
 
@@ -2110,24 +2134,25 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   document.getElementById('formSurat').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const nextNum = String(state.surat.length + 14).padStart(3, '0');
-    const payload = {
-      nomor: `${nextNum}/RT01-RW06/XII/2026`,
-      tanggal: getTodayLocalISO(),
-      pemohon: document.getElementById('suratPemohon').value.trim(),
-      nik: document.getElementById('suratNik').value.trim(),
-      jenis: document.getElementById('suratJenis').value,
-      alamat: document.getElementById('suratAlamat').value.trim(),
-      keperluan: document.getElementById('suratKeperluan').value.trim(),
-      status: 'Menunggu',
-    };
-
     try {
+      const alloc = await allocateNextSuratNomor(state.suratNextNumber || 1);
+      state.suratNextNumber = alloc.nextSeq;
+      const payload = {
+        nomor: alloc.nomor,
+        tanggal: getTodayLocalISO(),
+        pemohon: document.getElementById('suratPemohon').value.trim(),
+        nik: document.getElementById('suratNik').value.trim(),
+        jenis: document.getElementById('suratJenis').value,
+        alamat: document.getElementById('suratAlamat').value.trim(),
+        keperluan: document.getElementById('suratKeperluan').value.trim(),
+        status: 'Menunggu',
+      };
+
       const { error } = await sb.from('surat').insert(payload);
       if (error) throw error;
       closeModal('modalSurat');
       await refreshAdminData();
-      showToast('Surat baru berhasil dibuat.');
+      showToast(`Surat ${alloc.nomor} berhasil dibuat.`);
     } catch (err) {
       alert('Gagal membuat surat: ' + (err.message || 'Terjadi kesalahan.'));
     }

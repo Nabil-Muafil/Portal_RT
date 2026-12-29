@@ -3,6 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f766e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
+  <link rel="apple-touch-icon" href="icons/icon.svg" />
   <title>Panel Admin RT 01 RW 06 - Kelurahan Tunggorono</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -332,6 +337,7 @@
                 <div class="card-subtitle">Proses pengajuan warga, ubah status, cetak, atau buat surat baru</div>
               </div>
               <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                <button class="btn btn-outline" id="btnAturNomorSurat">Atur Nomor Awal</button>
                 <button class="btn btn-outline" id="btnSuratTerhapus">Surat Terhapus</button>
                 <button class="btn btn-primary" id="btnTambahSurat">+ Buat Surat</button>
               </div>
@@ -856,6 +862,31 @@
         <div class="modal-footer">
           <button type="button" class="btn btn-outline" data-close="modalSurat">Batal</button>
           <button type="submit" class="btn btn-primary">Simpan Surat</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL ATUR NOMOR AWAL SURAT -->
+  <div class="modal-backdrop" id="modalNomorSurat">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Atur Nomor Awal Penomoran Surat</h3>
+        <button class="modal-close" data-close="modalNomorSurat">&times;</button>
+      </div>
+      <form id="formNomorSurat">
+        <div class="modal-body">
+          <div class="form-group">
+            <label for="inputNomorAwalSurat">Nomor Urut Surat Berikutnya *</label>
+            <input type="number" id="inputNomorAwalSurat" class="input-control" min="1" required />
+            <div style="font-size:0.78rem; color:var(--text-muted); margin-top:0.25rem;">
+              Contoh: isi <strong>15</strong> agar surat berikutnya bernomor <strong>015/RT01-RW06/...</strong> lalu otomatis berlanjut ke 016, 017, dst.
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close="modalNomorSurat">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Nomor</button>
         </div>
       </form>
     </div>

@@ -1,0 +1,19 @@
+{
+  "name": "Portal Warga RT 01 RW 06 Tunggorono",
+  "short_name": "RT 01 RW 06",
+  "description": "Portal informasi dan layanan warga RT 01 RW 06 Kelurahan Tunggorono.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#0f766e",
+  "background_color": "#f1f5f9",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

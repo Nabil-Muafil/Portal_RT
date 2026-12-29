@@ -1265,6 +1265,21 @@ tbody tr:last-child td {
   overflow: hidden;
 }
 
+.modal > form {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.modal-body {
+  padding: 1.25rem;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
+
 .modal.modal-lg {
   max-width: 760px;
 }
@@ -1291,10 +1306,7 @@ tbody tr:last-child td {
   color: var(--text-muted);
 }
 
-.modal-body {
-  padding: 1.25rem;
-  overflow-y: auto;
-}
+/* duplicate .modal-body removed */
 
 .modal-footer {
   padding: 0.9rem 1.25rem;

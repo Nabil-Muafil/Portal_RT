@@ -820,6 +820,7 @@ window.previewSurat = function (id) {
 document.addEventListener('DOMContentLoaded', async () => {
   document.querySelectorAll('form').forEach((el) => el.setAttribute('autocomplete', 'off'));
   document.querySelectorAll('input').forEach((el) => el.setAttribute('autocomplete', 'one-time-code'));
+  enforceNumericInputs(['suratNik']);
 
   const session = getSession();
   const linkAdmin = document.getElementById('linkPanelAdmin');
@@ -903,9 +904,39 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
   document.getElementById('filterStatusSurat').addEventListener('change', renderSurat);
 
+  let pendingSuratKtpFile = null;
   document.getElementById('btnTambahSurat').addEventListener('click', () => {
     document.getElementById('formSurat').reset();
+    document.getElementById('suratKtpPreview').style.display = 'none';
+    document.getElementById('suratKtpImg').src = '';
+    pendingSuratKtpFile = null;
     openModal('modalSurat');
+  });
+
+  async function handleSuratKtpFile(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      const result = await compressMediaFile(file);
+      pendingSuratKtpFile = result.file;
+      document.getElementById('suratKtpImg').src = result.dataUrl;
+      document.getElementById('suratKtpPreview').style.display = 'block';
+      if (result.compressedSize < result.originalSize) {
+        showToast(`Foto KTP dikompres: ${formatFileSize(result.originalSize)} → ${formatFileSize(result.compressedSize)}`);
+      }
+    } catch (err) {
+      alert(err.message || 'Gagal memproses foto KTP.');
+      e.target.value = '';
+    }
+  }
+  document.getElementById('suratKtpKamera').addEventListener('change', handleSuratKtpFile);
+  document.getElementById('suratKtpGaleri').addEventListener('change', handleSuratKtpFile);
+  document.getElementById('btnHapusSuratKtp').addEventListener('click', () => {
+    pendingSuratKtpFile = null;
+    document.getElementById('suratKtpKamera').value = '';
+    document.getElementById('suratKtpGaleri').value = '';
+    document.getElementById('suratKtpImg').src = '';
+    document.getElementById('suratKtpPreview').style.display = 'none';
   });
 
   document.getElementById('btnTambahLaporan').addEventListener('click', () => {
@@ -935,9 +966,20 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   document.getElementById('laporanFotoKamera').addEventListener('change', handleLaporanFile);
   document.getElementById('laporanFotoGaleri').addEventListener('change', handleLaporanFile);
+  document.getElementById('btnHapusLaporanFoto').addEventListener('click', () => {
+    pendingLaporanFile = null;
+    document.getElementById('laporanFotoKamera').value = '';
+    document.getElementById('laporanFotoGaleri').value = '';
+    document.getElementById('laporanFotoImg').src = '';
+    document.getElementById('laporanFotoPreview').style.display = 'none';
+  });
 
   document.getElementById('formSurat').addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (!pendingSuratKtpFile) {
+      alert('Foto syarat KTP wajib diunggah.');
+      return;
+    }
     if (typeof sb === 'undefined') {
       alert('Koneksi Supabase belum tersedia.');
       return;
@@ -945,9 +987,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     const submitBtn = e.target.querySelector('button[type="submit"]');
     const origText = submitBtn.textContent;
     submitBtn.disabled = true;
-    submitBtn.textContent = 'Mengirim...';
+    submitBtn.textContent = 'Mengunggah...';
 
     try {
+      const uploadedKtp = await uploadMedia('surat-ktp', pendingSuratKtpFile);
       const { data: nomorOtomatis, error: errNomor } = await sb.rpc('get_next_nomor_surat');
       if (errNomor || !nomorOtomatis) {
         throw errNomor || new Error('Gagal membuat nomor surat otomatis.');
@@ -961,12 +1004,14 @@ document.addEventListener('DOMContentLoaded', async () => {
         jenis: document.getElementById('suratJenis').value,
         alamat: document.getElementById('suratAlamat').value.trim(),
         keperluan: document.getElementById('suratKeperluan').value.trim(),
+        ktp_url: uploadedKtp.url,
         status: 'Menunggu',
       };
 
       const { error } = await sb.from('surat').insert(payload);
       if (error) throw error;
 
+      pendingSuratKtpFile = null;
       saveMySuratHistoryItem({ id: Date.now(), ...payload });
       closeModal('modalSurat');
       renderAll();

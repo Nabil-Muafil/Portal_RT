@@ -21,6 +21,7 @@ function getRondaWithPlaceholders(rondaList) {
 function getEmptyState() {
   return {
     iuranNominal: IURAN_NOMINAL,
+    suratNextNumber: 1,
     warga: [],
     kas: [],
     iuran: {},
@@ -209,7 +210,7 @@ async function fetchPublicState() {
     statistikWargaRes,
     direktoriWargaRows,
   ] = await Promise.all([
-    safeQuery(() => sb.from('pengaturan').select('*').eq('key', 'iuran_nominal'), []),
+    safeQuery(() => sb.from('pengaturan').select('*').in('key', ['iuran_nominal', 'surat_next_number']), []),
     safeQuery(() => sb.from('kas').select('*').order('tanggal', { ascending: false }).order('id', { ascending: false }), []),
     safeQuery(() => sb.from('iuran').select('*'), []),
     safeQuery(() => sb.from('pengumuman').select('*').order('tanggal', { ascending: false }), []),
@@ -224,9 +225,14 @@ async function fetchPublicState() {
     safeQuery(() => sb.rpc('get_direktori_warga'), []),
   ]);
 
-  if (pengaturanRows.length > 0 && pengaturanRows[0].value) {
-    next.iuranNominal = Number(pengaturanRows[0].value) || IURAN_NOMINAL;
-  }
+  (pengaturanRows || []).forEach((row) => {
+    if (row.key === 'iuran_nominal' && row.value) {
+      next.iuranNominal = Number(row.value) || IURAN_NOMINAL;
+    }
+    if (row.key === 'surat_next_number' && row.value) {
+      next.suratNextNumber = Number(row.value) || 1;
+    }
+  });
   next.kas = kasRows;
   next.iuran = mapIuranFromRows(iuranRows);
   next.pengumuman = pengumumanRows.map(mapPengumumanFromDb);
@@ -272,7 +278,7 @@ async function fetchAdminState() {
     kematianRows,
     adminRows,
   ] = await Promise.all([
-    safeQuery(() => sb.from('pengaturan').select('*').eq('key', 'iuran_nominal'), []),
+    safeQuery(() => sb.from('pengaturan').select('*').in('key', ['iuran_nominal', 'surat_next_number']), []),
     safeQuery(() => sb.from('warga').select('*').order('id', { ascending: false }), []),
     safeQuery(() => sb.from('kas').select('*').order('tanggal', { ascending: false }).order('id', { ascending: false }), []),
     safeQuery(() => sb.from('iuran').select('*'), []),
@@ -288,9 +294,14 @@ async function fetchAdminState() {
     safeQuery(() => sb.from('admin_profiles').select('*').order('id', { ascending: true }), []),
   ]);
 
-  if (pengaturanRows.length > 0 && pengaturanRows[0].value) {
-    next.iuranNominal = Number(pengaturanRows[0].value) || IURAN_NOMINAL;
-  }
+  (pengaturanRows || []).forEach((row) => {
+    if (row.key === 'iuran_nominal' && row.value) {
+      next.iuranNominal = Number(row.value) || IURAN_NOMINAL;
+    }
+    if (row.key === 'surat_next_number' && row.value) {
+      next.suratNextNumber = Number(row.value) || 1;
+    }
+  });
   next.warga = wargaRows.map(mapWargaFromDb);
   next.kas = kasRows;
   next.iuran = mapIuranFromRows(iuranRows);
@@ -430,8 +441,56 @@ function toWhatsAppUrl(phone) {
   return '';
 }
 
+function enforceNumericInputs(ids) {
+  (ids || []).forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.setAttribute('inputmode', 'numeric');
+    el.addEventListener('input', () => {
+      const cleaned = el.value.replace(/\D/g, '');
+      if (el.value !== cleaned) el.value = cleaned;
+    });
+  });
+}
+
+if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch((err) => {
+      console.warn('Service worker gagal didaftarkan:', err);
+    });
+  });
+}
+
 function formatRupiah(num) {
   return 'Rp ' + Number(num || 0).toLocaleString('id-ID');
+}
+
+function formatNomorSurat(seqNum) {
+  const numStr = String(Math.max(1, Number(seqNum) || 1)).padStart(3, '0');
+  const now = new Date();
+  const romanMonths = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+  const roman = romanMonths[now.getMonth()] || 'XII';
+  return `${numStr}/RT01-RW06/${roman}/${now.getFullYear()}`;
+}
+
+async function allocateNextSuratNomor(fallbackSeq = 1) {
+  let currentSeq = Number(fallbackSeq) || 1;
+  try {
+    const { data } = await sb
+      .from('pengaturan')
+      .select('value')
+      .eq('key', 'surat_next_number')
+      .maybeSingle();
+    if (data && data.value) {
+      currentSeq = Number(data.value) || currentSeq;
+    }
+    await sb
+      .from('pengaturan')
+      .upsert({ key: 'surat_next_number', value: String(currentSeq + 1) }, { onConflict: 'key' });
+  } catch (err) {
+    console.warn('Gagal memperbarui nomor urut surat:', err);
+  }
+  return { nomor: formatNomorSurat(currentSeq), nextSeq: currentSeq + 1 };
 }
 
 function formatTanggal(iso) {
