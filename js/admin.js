@@ -35,6 +35,8 @@ function navigateTo(page, updateHash = true) {
 
   document.getElementById('sidebar').classList.remove('open');
   document.getElementById('sidebarOverlay').classList.remove('open');
+  const mt = document.getElementById('menuToggle');
+  if (mt) mt.classList.remove('is-open');
   renderAll();
 }
 
@@ -1133,18 +1135,32 @@ document.addEventListener('DOMContentLoaded', async () => {
     btn.addEventListener('click', () => navigateTo(btn.dataset.page));
   });
 
-  document.getElementById('menuToggle').addEventListener('click', () => {
-    document.getElementById('sidebar').classList.toggle('open');
-    document.getElementById('sidebarOverlay').classList.toggle('open');
+  const sidebarEl = document.getElementById('sidebar');
+  const overlayEl = document.getElementById('sidebarOverlay');
+  const menuToggleBtn = document.getElementById('menuToggle');
+
+  function setSidebarOpen(isOpen) {
+    sidebarEl.classList.toggle('open', isOpen);
+    overlayEl.classList.toggle('open', isOpen);
+    menuToggleBtn.classList.toggle('is-open', isOpen);
+    menuToggleBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+  }
+
+  menuToggleBtn.addEventListener('click', () => {
+    setSidebarOpen(!sidebarEl.classList.contains('open'));
   });
-  document.getElementById('sidebarOverlay').addEventListener('click', () => {
-    document.getElementById('sidebar').classList.remove('open');
-    document.getElementById('sidebarOverlay').classList.remove('open');
-  });
-  document.getElementById('sidebarCloseBtn').addEventListener('click', () => {
-    document.getElementById('sidebar').classList.remove('open');
-    document.getElementById('sidebarOverlay').classList.remove('open');
-  });
+  overlayEl.addEventListener('click', () => setSidebarOpen(false));
+  document.getElementById('sidebarCloseBtn').addEventListener('click', () => setSidebarOpen(false));
+
+  // Swipe ke kiri untuk menutup sidebar di HP
+  let touchStartX = 0;
+  sidebarEl.addEventListener('touchstart', (e) => {
+    touchStartX = e.changedTouches[0].clientX;
+  }, { passive: true });
+  sidebarEl.addEventListener('touchend', (e) => {
+    const deltaX = e.changedTouches[0].clientX - touchStartX;
+    if (deltaX < -55) setSidebarOpen(false);
+  }, { passive: true });
 
   document.querySelectorAll('[data-close]').forEach((btn) => {
     btn.addEventListener('click', () => closeModal(btn.dataset.close));
