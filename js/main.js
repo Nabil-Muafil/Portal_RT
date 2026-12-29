@@ -528,27 +528,86 @@ function renderLaporan() {
   `).join('') || '<div class="empty-state">Belum ada laporan warga.</div>';
 }
 
-function renderPengurus() {
-  document.getElementById('gridPengurus').innerHTML = state.pengurus.map((p) => {
-    const initials = p.nama.split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase();
-    const waUrl = toWhatsAppUrl(p.hp);
-    const telDigits = String(p.hp ?? '').replace(/[^0-9+]/g, '');
-    return `
-      <div class="pengurus-card">
-        <div class="avatar-circle">${escapeHtml(initials)}</div>
-        <div>
-          <div style="font-size:0.78rem; font-weight:700; color:var(--primary); text-transform:uppercase;">${escapeHtml(p.jabatan)}</div>
-          <div style="font-weight:700; font-size:1rem;">${escapeHtml(p.nama)}</div>
-          <div style="font-size:0.82rem; color:var(--text-muted); margin-top:0.15rem;">${escapeHtml(p.tugas)}</div>
-          <div style="font-size:0.82rem; font-weight:600; margin-top:0.35rem;">HP/WA: ${escapeHtml(p.hp)}</div>
-          <div style="display:flex; align-items:center; gap:0.4rem; flex-wrap:wrap; margin-top:0.4rem;">
-            ${waUrl ? `<a href="${waUrl}" target="_blank" rel="noopener" class="btn btn-primary btn-sm">Hubungi WA</a>` : ''}
-            ${telDigits ? `<a href="tel:${escapeHtml(telDigits)}" class="btn btn-outline btn-sm">Telepon</a>` : ''}
-          </div>
+function buildPengurusCardHtml(p, isKetua = false) {
+  const initials = String(p.nama || '?').split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase();
+  const waUrl = toWhatsAppUrl(p.hp);
+  const telDigits = String(p.hp ?? '').replace(/[^0-9+]/g, '');
+  const avatarHtml = p.foto_url
+    ? `<img src="${escapeHtml(p.foto_url)}" alt="${escapeHtml(p.nama)}" />`
+    : escapeHtml(initials);
+  return `
+    <div class="pengurus-card org-card ${isKetua ? 'org-card--ketua' : ''}">
+      <div class="avatar-circle">${avatarHtml}</div>
+      <div class="org-card-info">
+        <div class="org-card-role">${escapeHtml(p.jabatan)}</div>
+        <div class="org-card-name">${escapeHtml(p.nama)}</div>
+        <div class="org-card-task">${escapeHtml(p.tugas)}</div>
+        <div class="org-card-phone">HP/WA: ${escapeHtml(p.hp)}</div>
+        <div class="org-card-actions">
+          ${waUrl ? `<a href="${waUrl}" target="_blank" rel="noopener" class="btn btn-primary btn-sm">Hubungi WA</a>` : ''}
+          ${telDigits ? `<a href="tel:${escapeHtml(telDigits)}" class="btn btn-outline btn-sm">Telepon</a>` : ''}
         </div>
       </div>
-    `;
-  }).join('') || '<div class="empty-state">Data pengurus belum tersedia.</div>';
+    </div>
+  `;
+}
+
+function renderPengurus() {
+  const list = state.pengurus || [];
+  const container = document.getElementById('gridPengurus');
+
+  if (!list.length) {
+    container.innerHTML = '<div class="empty-state">Data pengurus belum tersedia.</div>';
+  } else {
+    const ketuaList = [];
+    const intiList = [];
+    const seksiList = [];
+
+    list.forEach((p) => {
+      const role = String(p.jabatan || '').toLowerCase();
+      if (role.includes('ketua') && !role.includes('wakil')) {
+        ketuaList.push(p);
+      } else if (role.includes('sekretaris') || role.includes('bendahara') || role.includes('wakil')) {
+        intiList.push(p);
+      } else {
+        seksiList.push(p);
+      }
+    });
+
+    if (!ketuaList.length && list.length > 0) {
+      const first = list[0];
+      ketuaList.push(first);
+      const idxInti = intiList.indexOf(first);
+      if (idxInti > -1) intiList.splice(idxInti, 1);
+      const idxSeksi = seksiList.indexOf(first);
+      if (idxSeksi > -1) seksiList.splice(idxSeksi, 1);
+    }
+
+    const levelsHtml = [];
+    if (ketuaList.length) {
+      levelsHtml.push(`
+        <div class="org-level org-level--top">
+          ${ketuaList.map((p) => `<div class="org-node">${buildPengurusCardHtml(p, true)}</div>`).join('')}
+        </div>
+      `);
+    }
+    if (intiList.length) {
+      levelsHtml.push(`
+        <div class="org-level org-level--branch ${intiList.length === 1 ? 'org-level--single' : ''}">
+          ${intiList.map((p) => `<div class="org-node">${buildPengurusCardHtml(p, false)}</div>`).join('')}
+        </div>
+      `);
+    }
+    if (seksiList.length) {
+      levelsHtml.push(`
+        <div class="org-level org-level--branch ${seksiList.length === 1 ? 'org-level--single' : ''}">
+          ${seksiList.map((p) => `<div class="org-node">${buildPengurusCardHtml(p, false)}</div>`).join('')}
+        </div>
+      `);
+    }
+
+    container.innerHTML = `<div class="org-tree">${levelsHtml.join('')}</div>`;
+  }
 
   document.getElementById('gridKontakDarurat').innerHTML = state.kontakDarurat.map((c) => {
     const waUrl = toWhatsAppUrl(c.nomor);

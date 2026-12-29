@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/style.css?v=4" />
 </head>
 <body>
   <div class="sidebar-overlay" id="sidebarOverlay"></div>
@@ -492,7 +492,7 @@
               <button class="btn btn-primary" id="btnTambahPengurus">+ Tambah Pengurus</button>
             </div>
             <div class="card-body">
-              <div class="grid-3" id="gridPengurus"></div>
+              <div class="org-chart-wrap" id="gridPengurus"></div>
             </div>
           </div>
 
@@ -977,6 +977,23 @@
               <label for="pengurusTugas">Tugas / Bidang *</label>
               <textarea id="pengurusTugas" class="textarea-control" rows="2" required></textarea>
             </div>
+            <div class="form-group full">
+              <label for="pengurusFoto">Foto Pengurus (opsional)</label>
+              <div style="display:flex; align-items:center; gap:0.9rem; flex-wrap:wrap;">
+                <div class="avatar-circle" id="pengurusFotoPreviewWrap" style="width:56px; height:56px; border:1px solid var(--border);">
+                  <span id="pengurusFotoPlaceholder">?</span>
+                  <img id="pengurusFotoPreview" src="" alt="Preview foto pengurus" style="display:none;" />
+                </div>
+                <div style="display:flex; flex-direction:column; gap:0.35rem; flex:1; min-width:180px;">
+                  <input type="file" id="pengurusFoto" class="input-control" accept="image/*" />
+                  <div style="display:flex; align-items:center; gap:0.5rem;">
+                    <span id="pengurusFotoInfo" style="font-size:0.78rem; color:var(--text-muted);">JPG/PNG/WebP — otomatis dikompres.</span>
+                    <button type="button" class="btn btn-outline btn-sm" id="btnAturFotoPengurus" style="display:none; padding:0.2rem 0.55rem; font-size:0.74rem;">Atur Posisi</button>
+                    <button type="button" class="btn btn-danger-outline btn-sm" id="btnHapusFotoPengurus" style="display:none; padding:0.2rem 0.55rem; font-size:0.74rem;">Hapus Foto</button>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
         <div class="modal-footer">
@@ -984,6 +1001,34 @@
           <button type="submit" class="btn btn-primary">Simpan Pengurus</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- MODAL CROP FOTO PENGURUS (STYLE WA/IG) -->
+  <div class="modal-backdrop" id="modalCropFoto">
+    <div class="modal crop-modal">
+      <div class="modal-header">
+        <h3>Sesuaikan Foto Profil</h3>
+        <button type="button" class="modal-close" data-close="modalCropFoto">&times;</button>
+      </div>
+      <div class="modal-body" style="display:flex; flex-direction:column; align-items:center; gap:0.9rem;">
+        <div class="crop-stage">
+          <canvas id="cropCanvas" width="280" height="280"></canvas>
+        </div>
+        <div class="crop-hint">Geser foto untuk mengatur posisi, lalu atur zoom di bawah.</div>
+        <div class="crop-zoom-row">
+          <span style="font-size:0.82rem; font-weight:600; color:var(--text-muted);">Zoom</span>
+          <input type="range" id="cropZoom" min="1" max="3" step="0.02" value="1" />
+          <span id="cropZoomLabel" style="font-size:0.8rem; font-weight:700; min-width:38px; text-align:right; color:var(--primary);">1.0x</span>
+        </div>
+      </div>
+      <div class="modal-footer" style="justify-content:space-between;">
+        <button type="button" class="btn btn-outline btn-sm" id="btnCropReset">Reset</button>
+        <div style="display:flex; gap:0.5rem;">
+          <button type="button" class="btn btn-outline" data-close="modalCropFoto">Batal</button>
+          <button type="button" class="btn btn-primary" id="btnCropApply">Gunakan Foto</button>
+        </div>
+      </div>
     </div>
   </div>
 

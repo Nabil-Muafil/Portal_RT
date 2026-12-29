@@ -399,29 +399,87 @@ function renderKematian() {
   `).join('') || '<tr><td colspan="5" class="empty-state">Belum ada data rukun kematian.</td></tr>';
 }
 
-function renderPengurusDanKontak() {
-  document.getElementById('gridPengurus').innerHTML = (state.pengurus || []).map((p) => {
-    const initials = (p.nama || 'P').split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase();
-    return `
-      <div class="pengurus-card" style="flex-direction:column; align-items:stretch;">
-        <div style="display:flex; align-items:center; gap:1rem;">
-          <div class="avatar-circle">${escapeHtml(initials)}</div>
-          <div>
-            <div style="font-size:0.78rem; font-weight:700; color:var(--primary); text-transform:uppercase;">${escapeHtml(p.jabatan)}</div>
-            <div style="font-weight:700; font-size:1rem;">${escapeHtml(p.nama)}</div>
-            <div style="font-size:0.82rem; color:var(--text-muted); margin-top:0.15rem;">${escapeHtml(p.tugas)}</div>
-            <div style="font-size:0.82rem; font-weight:600; margin-top:0.3rem;">
-              HP/WA: ${toWhatsAppUrl(p.hp) ? `<a href="${toWhatsAppUrl(p.hp)}" target="_blank" rel="noopener" style="color:var(--primary); text-decoration:underline;">${escapeHtml(p.hp)}</a>` : escapeHtml(p.hp)}
-            </div>
-          </div>
+function buildAdminPengurusCardHtml(p, isKetua = false) {
+  const initials = (p.nama || 'P').split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase();
+  const waUrl = toWhatsAppUrl(p.hp);
+  const avatarHtml = p.foto_url
+    ? `<img src="${escapeHtml(p.foto_url)}" alt="${escapeHtml(p.nama)}" />`
+    : escapeHtml(initials);
+  return `
+    <div class="pengurus-card org-card ${isKetua ? 'org-card--ketua' : ''}">
+      <div class="avatar-circle">${avatarHtml}</div>
+      <div class="org-card-info">
+        <div class="org-card-role">${escapeHtml(p.jabatan)}</div>
+        <div class="org-card-name">${escapeHtml(p.nama)}</div>
+        <div class="org-card-task">${escapeHtml(p.tugas)}</div>
+        <div class="org-card-phone">
+          HP/WA: ${waUrl ? `<a href="${waUrl}" target="_blank" rel="noopener" style="color:var(--primary); text-decoration:underline;">${escapeHtml(p.hp)}</a>` : escapeHtml(p.hp)}
         </div>
-        <div style="display:flex; gap:0.4rem; justify-content:flex-end; margin-top:0.5rem;">
+        <div class="org-card-actions">
           <button class="btn btn-outline btn-sm" onclick="editPengurus(${p.id})">Edit</button>
           <button class="btn btn-danger-outline btn-sm" onclick="deletePengurus(${p.id})">Hapus</button>
         </div>
       </div>
-    `;
-  }).join('') || '<div class="empty-state">Belum ada data pengurus.</div>';
+    </div>
+  `;
+}
+
+function renderPengurusDanKontak() {
+  const list = state.pengurus || [];
+  const container = document.getElementById('gridPengurus');
+
+  if (!list.length) {
+    container.innerHTML = '<div class="empty-state">Belum ada data pengurus.</div>';
+  } else {
+    const ketuaList = [];
+    const intiList = [];
+    const seksiList = [];
+
+    list.forEach((p) => {
+      const role = String(p.jabatan || '').toLowerCase();
+      if (role.includes('ketua') && !role.includes('wakil')) {
+        ketuaList.push(p);
+      } else if (role.includes('sekretaris') || role.includes('bendahara') || role.includes('wakil')) {
+        intiList.push(p);
+      } else {
+        seksiList.push(p);
+      }
+    });
+
+    if (!ketuaList.length && list.length > 0) {
+      const first = list[0];
+      ketuaList.push(first);
+      const idxInti = intiList.indexOf(first);
+      if (idxInti > -1) intiList.splice(idxInti, 1);
+      const idxSeksi = seksiList.indexOf(first);
+      if (idxSeksi > -1) seksiList.splice(idxSeksi, 1);
+    }
+
+    const levelsHtml = [];
+    if (ketuaList.length) {
+      levelsHtml.push(`
+        <div class="org-level org-level--top">
+          ${ketuaList.map((p) => `<div class="org-node">${buildAdminPengurusCardHtml(p, true)}</div>`).join('')}
+        </div>
+      `);
+    }
+    if (intiList.length) {
+      levelsHtml.push(`
+        <div class="org-level org-level--branch ${intiList.length === 1 ? 'org-level--single' : ''}">
+          ${intiList.map((p) => `<div class="org-node">${buildAdminPengurusCardHtml(p, false)}</div>`).join('')}
+        </div>
+      `);
+    }
+    if (seksiList.length) {
+      levelsHtml.push(`
+        <div class="org-level org-level--branch ${seksiList.length === 1 ? 'org-level--single' : ''}">
+          ${seksiList.map((p) => `<div class="org-node">${buildAdminPengurusCardHtml(p, false)}</div>`).join('')}
+        </div>
+      `);
+    }
+
+    container.innerHTML = `<div class="org-tree">${levelsHtml.join('')}</div>`;
+  }
 
   document.getElementById('gridKontakDarurat').innerHTML = (state.kontakDarurat || []).map((c) => `
     <div class="feed-item" style="background:var(--surface);">
@@ -1123,15 +1181,124 @@ window.deleteKematian = function (id) {
   });
 };
 
+let pendingPengurusFotoFile = null;
+let removePengurusFoto = false;
+let cropSourceDataUrl = '';
+let cropImageObj = null;
+let cropZoom = 1;
+let cropOffsetX = 0;
+let cropOffsetY = 0;
+
+function setPengurusFotoPreview(url, initials = '?') {
+  const img = document.getElementById('pengurusFotoPreview');
+  const placeholder = document.getElementById('pengurusFotoPlaceholder');
+  const removeBtn = document.getElementById('btnHapusFotoPengurus');
+  const adjustBtn = document.getElementById('btnAturFotoPengurus');
+  const infoEl = document.getElementById('pengurusFotoInfo');
+  if (!img || !placeholder || !removeBtn || !infoEl) return;
+
+  if (url) {
+    img.src = url;
+    img.style.display = 'block';
+    placeholder.style.display = 'none';
+    removeBtn.style.display = 'inline-flex';
+    if (adjustBtn) adjustBtn.style.display = cropSourceDataUrl ? 'inline-flex' : 'none';
+  } else {
+    img.src = '';
+    img.style.display = 'none';
+    placeholder.textContent = initials;
+    placeholder.style.display = 'block';
+    removeBtn.style.display = 'none';
+    if (adjustBtn) adjustBtn.style.display = 'none';
+    infoEl.textContent = 'JPG/PNG/WebP — bisa geser & zoom.';
+  }
+}
+
+function getCropDrawMetrics(size = 280) {
+  if (!cropImageObj) return null;
+  const baseScale = Math.max(size / cropImageObj.naturalWidth, size / cropImageObj.naturalHeight);
+  const scale = baseScale * cropZoom;
+  const drawW = cropImageObj.naturalWidth * scale;
+  const drawH = cropImageObj.naturalHeight * scale;
+  const maxX = Math.max(0, (drawW - size) / 2);
+  const maxY = Math.max(0, (drawH - size) / 2);
+  cropOffsetX = Math.max(-maxX, Math.min(maxX, cropOffsetX));
+  cropOffsetY = Math.max(-maxY, Math.min(maxY, cropOffsetY));
+  const x = (size - drawW) / 2 + cropOffsetX;
+  const y = (size - drawH) / 2 + cropOffsetY;
+  return { x, y, drawW, drawH };
+}
+
+function renderCropCanvas() {
+  const canvas = document.getElementById('cropCanvas');
+  if (!canvas || !cropImageObj) return;
+  const ctx = canvas.getContext('2d');
+  const size = canvas.width;
+  const metrics = getCropDrawMetrics(size);
+  if (!metrics) return;
+
+  ctx.clearRect(0, 0, size, size);
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(0, 0, size, size);
+  ctx.drawImage(cropImageObj, metrics.x, metrics.y, metrics.drawW, metrics.drawH);
+
+  // Overlay gelap dengan lubang lingkaran di tengah (gaya WA/IG)
+  const radius = size / 2 - 4;
+  ctx.save();
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+  ctx.beginPath();
+  ctx.rect(0, 0, size, size);
+  ctx.arc(size / 2, size / 2, radius, 0, Math.PI * 2, true);
+  ctx.fill('evenodd');
+
+  // Garis tepi lingkaran putih halus
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(size / 2, size / 2, radius, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function openCropperWithDataUrl(dataUrl) {
+  const img = new Image();
+  img.onload = () => {
+    cropSourceDataUrl = dataUrl;
+    cropImageObj = img;
+    cropZoom = 1;
+    cropOffsetX = 0;
+    cropOffsetY = 0;
+    const zoomInput = document.getElementById('cropZoom');
+    const zoomLabel = document.getElementById('cropZoomLabel');
+    if (zoomInput) zoomInput.value = '1';
+    if (zoomLabel) zoomLabel.textContent = '1.0x';
+    renderCropCanvas();
+    openModal('modalCropFoto');
+  };
+  img.onerror = () => {
+    alert('Gagal memuat gambar untuk disesuaikan.');
+  };
+  img.src = dataUrl;
+}
+
 window.editPengurus = function (id) {
   const p = (state.pengurus || []).find((x) => x.id === id);
   if (!p) return;
+  const initials = (p.nama || '?').split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase();
   document.getElementById('modalPengurusTitle').textContent = 'Edit Pengurus RT';
   document.getElementById('pengurusId').value = p.id;
   document.getElementById('pengurusJabatan').value = p.jabatan;
   document.getElementById('pengurusNama').value = p.nama;
   document.getElementById('pengurusHp').value = p.hp;
   document.getElementById('pengurusTugas').value = p.tugas;
+  document.getElementById('pengurusFoto').value = '';
+  pendingPengurusFotoFile = null;
+  removePengurusFoto = false;
+  cropSourceDataUrl = '';
+  setPengurusFotoPreview(p.foto_url || '', initials);
+  if (p.foto_url) {
+    document.getElementById('pengurusFotoInfo').textContent = 'Foto saat ini tersimpan.';
+  }
   openModal('modalPengurus');
 };
 
@@ -1146,6 +1313,7 @@ window.deletePengurus = function (id) {
       nama: p.nama,
       hp: p.hp,
       tugas: p.tugas,
+      foto_url: p.foto_url || null,
     }),
   });
 };
@@ -1528,16 +1696,154 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
+  document.getElementById('pengurusFoto').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      alert('Pilih file gambar (JPG, PNG, atau WebP).');
+      e.target.value = '';
+      return;
+    }
+    try {
+      const dataUrl = await fileToDataUrl(file);
+      openCropperWithDataUrl(dataUrl);
+    } catch (err) {
+      alert(err.message || 'Gagal membaca foto.');
+      e.target.value = '';
+    }
+  });
+
+  document.getElementById('btnAturFotoPengurus').addEventListener('click', () => {
+    if (cropSourceDataUrl) {
+      openCropperWithDataUrl(cropSourceDataUrl);
+    }
+  });
+
+  const cropCanvas = document.getElementById('cropCanvas');
+  const cropZoomInput = document.getElementById('cropZoom');
+  const cropZoomLabel = document.getElementById('cropZoomLabel');
+  let isDraggingCrop = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
+
+  cropCanvas.addEventListener('pointerdown', (e) => {
+    if (!cropImageObj) return;
+    isDraggingCrop = true;
+    dragStartX = e.clientX;
+    dragStartY = e.clientY;
+    cropCanvas.setPointerCapture(e.pointerId);
+  });
+
+  cropCanvas.addEventListener('pointermove', (e) => {
+    if (!isDraggingCrop || !cropImageObj) return;
+    cropOffsetX += e.clientX - dragStartX;
+    cropOffsetY += e.clientY - dragStartY;
+    dragStartX = e.clientX;
+    dragStartY = e.clientY;
+    renderCropCanvas();
+  });
+
+  const stopCropDrag = (e) => {
+    if (!isDraggingCrop) return;
+    isDraggingCrop = false;
+    try {
+      if (e.pointerId != null) cropCanvas.releasePointerCapture(e.pointerId);
+    } catch (_) {}
+  };
+  cropCanvas.addEventListener('pointerup', stopCropDrag);
+  cropCanvas.addEventListener('pointercancel', stopCropDrag);
+
+  cropCanvas.addEventListener('wheel', (e) => {
+    if (!cropImageObj) return;
+    e.preventDefault();
+    const delta = e.deltaY < 0 ? 0.08 : -0.08;
+    cropZoom = Math.max(1, Math.min(3, cropZoom + delta));
+    cropZoomInput.value = String(cropZoom.toFixed(2));
+    cropZoomLabel.textContent = `${cropZoom.toFixed(1)}x`;
+    renderCropCanvas();
+  }, { passive: false });
+
+  cropZoomInput.addEventListener('input', () => {
+    cropZoom = Number(cropZoomInput.value) || 1;
+    cropZoomLabel.textContent = `${cropZoom.toFixed(1)}x`;
+    renderCropCanvas();
+  });
+
+  document.getElementById('btnCropReset').addEventListener('click', () => {
+    cropZoom = 1;
+    cropOffsetX = 0;
+    cropOffsetY = 0;
+    cropZoomInput.value = '1';
+    cropZoomLabel.textContent = '1.0x';
+    renderCropCanvas();
+  });
+
+  document.getElementById('btnCropApply').addEventListener('click', () => {
+    if (!cropImageObj) return;
+    const viewSize = cropCanvas.width;
+    const outSize = 512;
+    const metrics = getCropDrawMetrics(viewSize);
+    if (!metrics) return;
+
+    const outCanvas = document.createElement('canvas');
+    outCanvas.width = outSize;
+    outCanvas.height = outSize;
+    const outCtx = outCanvas.getContext('2d');
+    const ratio = outSize / viewSize;
+
+    outCtx.fillStyle = '#ffffff';
+    outCtx.fillRect(0, 0, outSize, outSize);
+    outCtx.drawImage(
+      cropImageObj,
+      metrics.x * ratio,
+      metrics.y * ratio,
+      metrics.drawW * ratio,
+      metrics.drawH * ratio
+    );
+
+    outCanvas.toBlob((blob) => {
+      if (!blob) {
+        alert('Gagal memotong foto.');
+        return;
+      }
+      pendingPengurusFotoFile = new File([blob], `pengurus-${Date.now()}.jpg`, { type: 'image/jpeg' });
+      removePengurusFoto = false;
+      const previewUrl = outCanvas.toDataURL('image/jpeg', 0.85);
+      setPengurusFotoPreview(previewUrl);
+      document.getElementById('pengurusFotoInfo').textContent = `Siap diunggah (512×512, ${formatFileSize(blob.size)})`;
+      closeModal('modalCropFoto');
+    }, 'image/jpeg', 0.85);
+  });
+
+  document.getElementById('btnHapusFotoPengurus').addEventListener('click', () => {
+    document.getElementById('pengurusFoto').value = '';
+    pendingPengurusFotoFile = null;
+    removePengurusFoto = true;
+    cropSourceDataUrl = '';
+    const nama = document.getElementById('pengurusNama').value.trim();
+    const initials = nama ? nama.split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase() : '?';
+    setPengurusFotoPreview('', initials);
+  });
+
   document.getElementById('btnTambahPengurus').addEventListener('click', () => {
     document.getElementById('formPengurus').reset();
     document.getElementById('pengurusId').value = '';
     document.getElementById('modalPengurusTitle').textContent = 'Tambah Pengurus RT';
+    pendingPengurusFotoFile = null;
+    removePengurusFoto = false;
+    cropSourceDataUrl = '';
+    setPengurusFotoPreview('', '?');
     openModal('modalPengurus');
   });
 
   document.getElementById('formPengurus').addEventListener('submit', async (e) => {
     e.preventDefault();
     const idVal = document.getElementById('pengurusId').value;
+    const submitBtn = e.target.querySelector('button[type="submit"]');
+    const origText = submitBtn.textContent;
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Menyimpan...';
+
     const payload = {
       jabatan: document.getElementById('pengurusJabatan').value.trim(),
       nama: document.getElementById('pengurusNama').value.trim(),
@@ -1545,6 +1851,13 @@ document.addEventListener('DOMContentLoaded', async () => {
       tugas: document.getElementById('pengurusTugas').value.trim(),
     };
     try {
+      if (pendingPengurusFotoFile) {
+        const uploaded = await uploadMedia('pengurus', pendingPengurusFotoFile);
+        payload.foto_url = uploaded.url;
+      } else if (removePengurusFoto) {
+        payload.foto_url = null;
+      }
+
       if (idVal) {
         const { error } = await sb.from('pengurus').update(payload).eq('id', Number(idVal));
         if (error) throw error;
@@ -1554,10 +1867,15 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (error) throw error;
         showToast('Pengurus baru berhasil ditambahkan.');
       }
+      pendingPengurusFotoFile = null;
+      removePengurusFoto = false;
       closeModal('modalPengurus');
       await refreshAdminData();
     } catch (err) {
       alert('Gagal menyimpan pengurus: ' + (err.message || 'Terjadi kesalahan.'));
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = origText;
     }
   });
 
