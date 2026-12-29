@@ -10,6 +10,7 @@ const ADMIN_META = {
   laporan: { title: 'Tindak Lanjut Aduan', subtitle: 'Kelola aspirasi dan laporan lingkungan dari warga' },
   inventaris: { title: 'Kelola Data Inventaris', subtitle: 'Catat, ubah, dan pantau kondisi aset barang milik RT 01 RW 06' },
   kematian: { title: 'Rukun Kematian', subtitle: 'Kelola data warga yang meninggal dunia beserta lokasi pemakaman' },
+  pengurus: { title: 'Pengurus & Kontak Penting', subtitle: 'Kelola struktur pengurus RT 01 RW 06 dan nomor layanan darurat' },
   admins: { title: 'Kelola Akun Admin', subtitle: 'Daftarkan admin baru dan kelola akses pengurus' },
 };
 
@@ -398,6 +399,43 @@ function renderKematian() {
   `).join('') || '<tr><td colspan="5" class="empty-state">Belum ada data rukun kematian.</td></tr>';
 }
 
+function renderPengurusDanKontak() {
+  document.getElementById('gridPengurus').innerHTML = (state.pengurus || []).map((p) => {
+    const initials = (p.nama || 'P').split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase();
+    return `
+      <div class="pengurus-card" style="flex-direction:column; align-items:stretch;">
+        <div style="display:flex; align-items:center; gap:1rem;">
+          <div class="avatar-circle">${escapeHtml(initials)}</div>
+          <div>
+            <div style="font-size:0.78rem; font-weight:700; color:var(--primary); text-transform:uppercase;">${escapeHtml(p.jabatan)}</div>
+            <div style="font-weight:700; font-size:1rem;">${escapeHtml(p.nama)}</div>
+            <div style="font-size:0.82rem; color:var(--text-muted); margin-top:0.15rem;">${escapeHtml(p.tugas)}</div>
+            <div style="font-size:0.82rem; font-weight:600; margin-top:0.3rem;">
+              HP/WA: ${toWhatsAppUrl(p.hp) ? `<a href="${toWhatsAppUrl(p.hp)}" target="_blank" rel="noopener" style="color:var(--primary); text-decoration:underline;">${escapeHtml(p.hp)}</a>` : escapeHtml(p.hp)}
+            </div>
+          </div>
+        </div>
+        <div style="display:flex; gap:0.4rem; justify-content:flex-end; margin-top:0.5rem;">
+          <button class="btn btn-outline btn-sm" onclick="editPengurus(${p.id})">Edit</button>
+          <button class="btn btn-danger-outline btn-sm" onclick="deletePengurus(${p.id})">Hapus</button>
+        </div>
+      </div>
+    `;
+  }).join('') || '<div class="empty-state">Belum ada data pengurus.</div>';
+
+  document.getElementById('gridKontakDarurat').innerHTML = (state.kontakDarurat || []).map((c) => `
+    <div class="feed-item" style="background:var(--surface);">
+      <div class="feed-item-title">${escapeHtml(c.nama)}</div>
+      <div style="font-size:1.05rem; font-weight:800; color:var(--primary);">${escapeHtml(c.nomor)}</div>
+      <div class="feed-item-meta">${escapeHtml(c.ket)}</div>
+      <div style="display:flex; gap:0.4rem; justify-content:flex-end; margin-top:0.5rem;">
+        <button class="btn btn-outline btn-sm" onclick="editKontak(${c.id})">Edit</button>
+        <button class="btn btn-danger-outline btn-sm" onclick="deleteKontak(${c.id})">Hapus</button>
+      </div>
+    </div>
+  `).join('') || '<div class="empty-state">Belum ada kontak penting.</div>';
+}
+
 function renderAll() {
   updateBadges();
   renderDashboard();
@@ -409,6 +447,7 @@ function renderAll() {
   renderLaporan();
   renderInventaris();
   renderKematian();
+  renderPengurusDanKontak();
   renderAdmins();
 }
 
@@ -1084,6 +1123,58 @@ window.deleteKematian = function (id) {
   });
 };
 
+window.editPengurus = function (id) {
+  const p = (state.pengurus || []).find((x) => x.id === id);
+  if (!p) return;
+  document.getElementById('modalPengurusTitle').textContent = 'Edit Pengurus RT';
+  document.getElementById('pengurusId').value = p.id;
+  document.getElementById('pengurusJabatan').value = p.jabatan;
+  document.getElementById('pengurusNama').value = p.nama;
+  document.getElementById('pengurusHp').value = p.hp;
+  document.getElementById('pengurusTugas').value = p.tugas;
+  openModal('modalPengurus');
+};
+
+window.deletePengurus = function (id) {
+  deleteWithUndoSupabase({
+    table: 'pengurus',
+    id,
+    label: 'Pengurus RT',
+    list: state.pengurus,
+    toDbRestore: (p) => ({
+      jabatan: p.jabatan,
+      nama: p.nama,
+      hp: p.hp,
+      tugas: p.tugas,
+    }),
+  });
+};
+
+window.editKontak = function (id) {
+  const c = (state.kontakDarurat || []).find((x) => x.id === id);
+  if (!c) return;
+  document.getElementById('modalKontakTitle').textContent = 'Edit Kontak Penting';
+  document.getElementById('kontakId').value = c.id;
+  document.getElementById('kontakNama').value = c.nama;
+  document.getElementById('kontakNomor').value = c.nomor;
+  document.getElementById('kontakKet').value = c.ket;
+  openModal('modalKontak');
+};
+
+window.deleteKontak = function (id) {
+  deleteWithUndoSupabase({
+    table: 'kontak_darurat',
+    id,
+    label: 'Kontak penting',
+    list: state.kontakDarurat,
+    toDbRestore: (c) => ({
+      nama: c.nama,
+      nomor: c.nomor,
+      ket: c.ket,
+    }),
+  });
+};
+
 window.deleteAdmin = function (id) {
   deleteWithUndoSupabase({
     table: 'admin_profiles',
@@ -1434,6 +1525,71 @@ document.addEventListener('DOMContentLoaded', async () => {
       showToast('Tanggapan aduan berhasil disimpan.');
     } catch (err) {
       alert('Gagal menyimpan tanggapan: ' + (err.message || 'Terjadi kesalahan.'));
+    }
+  });
+
+  document.getElementById('btnTambahPengurus').addEventListener('click', () => {
+    document.getElementById('formPengurus').reset();
+    document.getElementById('pengurusId').value = '';
+    document.getElementById('modalPengurusTitle').textContent = 'Tambah Pengurus RT';
+    openModal('modalPengurus');
+  });
+
+  document.getElementById('formPengurus').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const idVal = document.getElementById('pengurusId').value;
+    const payload = {
+      jabatan: document.getElementById('pengurusJabatan').value.trim(),
+      nama: document.getElementById('pengurusNama').value.trim(),
+      hp: document.getElementById('pengurusHp').value.trim(),
+      tugas: document.getElementById('pengurusTugas').value.trim(),
+    };
+    try {
+      if (idVal) {
+        const { error } = await sb.from('pengurus').update(payload).eq('id', Number(idVal));
+        if (error) throw error;
+        showToast('Data pengurus berhasil diperbarui.');
+      } else {
+        const { error } = await sb.from('pengurus').insert(payload);
+        if (error) throw error;
+        showToast('Pengurus baru berhasil ditambahkan.');
+      }
+      closeModal('modalPengurus');
+      await refreshAdminData();
+    } catch (err) {
+      alert('Gagal menyimpan pengurus: ' + (err.message || 'Terjadi kesalahan.'));
+    }
+  });
+
+  document.getElementById('btnTambahKontak').addEventListener('click', () => {
+    document.getElementById('formKontak').reset();
+    document.getElementById('kontakId').value = '';
+    document.getElementById('modalKontakTitle').textContent = 'Tambah Kontak Penting';
+    openModal('modalKontak');
+  });
+
+  document.getElementById('formKontak').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const idVal = document.getElementById('kontakId').value;
+    const payload = {
+      nama: document.getElementById('kontakNama').value.trim(),
+      nomor: document.getElementById('kontakNomor').value.trim(),
+      ket: document.getElementById('kontakKet').value.trim(),
+    };
+    try {
+      if (idVal) {
+        const { error } = await sb.from('kontak_darurat').update(payload).eq('id', Number(idVal));
+        if (error) throw error;
+        showToast('Kontak penting berhasil diperbarui.');
+      } else {
+        const { error } = await sb.from('kontak_darurat').insert(payload);
+        if (error) throw error;
+        showToast('Kontak penting baru berhasil ditambahkan.');
+      }
+      closeModal('modalKontak');
+      await refreshAdminData();
+    } catch (err) {
+      alert('Gagal menyimpan kontak: ' + (err.message || 'Terjadi kesalahan.'));
     }
   });
 

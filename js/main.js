@@ -531,6 +531,8 @@ function renderLaporan() {
 function renderPengurus() {
   document.getElementById('gridPengurus').innerHTML = state.pengurus.map((p) => {
     const initials = p.nama.split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase();
+    const waUrl = toWhatsAppUrl(p.hp);
+    const telDigits = String(p.hp ?? '').replace(/[^0-9+]/g, '');
     return `
       <div class="pengurus-card">
         <div class="avatar-circle">${escapeHtml(initials)}</div>
@@ -538,19 +540,31 @@ function renderPengurus() {
           <div style="font-size:0.78rem; font-weight:700; color:var(--primary); text-transform:uppercase;">${escapeHtml(p.jabatan)}</div>
           <div style="font-weight:700; font-size:1rem;">${escapeHtml(p.nama)}</div>
           <div style="font-size:0.82rem; color:var(--text-muted); margin-top:0.15rem;">${escapeHtml(p.tugas)}</div>
-          <div style="font-size:0.82rem; font-weight:600; margin-top:0.3rem;">HP/WA: ${escapeHtml(p.hp)}</div>
+          <div style="font-size:0.82rem; font-weight:600; margin-top:0.35rem;">HP/WA: ${escapeHtml(p.hp)}</div>
+          <div style="display:flex; align-items:center; gap:0.4rem; flex-wrap:wrap; margin-top:0.4rem;">
+            ${waUrl ? `<a href="${waUrl}" target="_blank" rel="noopener" class="btn btn-primary btn-sm">Hubungi WA</a>` : ''}
+            ${telDigits ? `<a href="tel:${escapeHtml(telDigits)}" class="btn btn-outline btn-sm">Telepon</a>` : ''}
+          </div>
         </div>
       </div>
     `;
   }).join('') || '<div class="empty-state">Data pengurus belum tersedia.</div>';
 
-  document.getElementById('gridKontakDarurat').innerHTML = state.kontakDarurat.map((c) => `
-    <div class="feed-item" style="background:var(--surface);">
-      <div class="feed-item-title">${escapeHtml(c.nama)}</div>
-      <div style="font-size:1.05rem; font-weight:800; color:var(--primary);">${escapeHtml(c.nomor)}</div>
-      <div class="feed-item-meta">${escapeHtml(c.ket)}</div>
-    </div>
-  `).join('') || '<div class="empty-state">Kontak darurat belum tersedia.</div>';
+  document.getElementById('gridKontakDarurat').innerHTML = state.kontakDarurat.map((c) => {
+    const waUrl = toWhatsAppUrl(c.nomor);
+    const telDigits = String(c.nomor ?? '').replace(/[^0-9+]/g, '');
+    return `
+      <div class="feed-item" style="background:var(--surface);">
+        <div class="feed-item-title">${escapeHtml(c.nama)}</div>
+        <div style="font-size:1.05rem; font-weight:800; color:var(--primary);">${escapeHtml(c.nomor)}</div>
+        <div class="feed-item-meta">${escapeHtml(c.ket)}</div>
+        <div style="display:flex; gap:0.4rem; flex-wrap:wrap; margin-top:0.4rem;">
+          ${waUrl ? `<a href="${waUrl}" target="_blank" rel="noopener" class="btn btn-primary btn-sm">Hubungi WA</a>` : ''}
+          ${telDigits ? `<a href="tel:${escapeHtml(telDigits)}" class="btn btn-outline btn-sm">Telepon</a>` : ''}
+        </div>
+      </div>
+    `;
+  }).join('') || '<div class="empty-state">Kontak darurat belum tersedia.</div>';
 }
 
 function renderInventaris() {

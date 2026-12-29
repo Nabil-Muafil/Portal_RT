@@ -422,6 +422,14 @@ function maskLeadingDigits(str, visibleTail = 4) {
   return '•'.repeat(s.length - visibleTail) + s.slice(-visibleTail);
 }
 
+function toWhatsAppUrl(phone) {
+  const digits = String(phone ?? '').replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('08')) return `https://wa.me/62${digits.slice(1)}`;
+  if (digits.startsWith('628')) return `https://wa.me/${digits}`;
+  return '';
+}
+
 function formatRupiah(num) {
   return 'Rp ' + Number(num || 0).toLocaleString('id-ID');
 }

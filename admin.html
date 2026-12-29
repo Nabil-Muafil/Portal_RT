@@ -76,6 +76,10 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
           <span>Rukun Kematian</span>
         </button>
+        <button class="nav-item" data-page="pengurus">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>Pengurus & Kontak</span>
+        </button>
 
         <div class="nav-section-label">Sistem & Akses</div>
         <button class="nav-item" data-page="admins">
@@ -474,6 +478,34 @@
                   <tbody id="tbodyKematian"></tbody>
                 </table>
               </div>
+            </div>
+          </div>
+        </section>
+        <!-- 11. PENGURUS & KONTAK PENTING -->
+        <section class="page-section" id="page-pengurus">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Kelola Struktur Pengurus RT</div>
+                <div class="card-subtitle">Tambah, ubah, atau hapus data pengurus RT 01 RW 06</div>
+              </div>
+              <button class="btn btn-primary" id="btnTambahPengurus">+ Tambah Pengurus</button>
+            </div>
+            <div class="card-body">
+              <div class="grid-3" id="gridPengurus"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Kelola Kontak Penting & Darurat</div>
+                <div class="card-subtitle">Nomor layanan penting untuk warga RT 01 RW 06</div>
+              </div>
+              <button class="btn btn-primary" id="btnTambahKontak">+ Tambah Kontak</button>
+            </div>
+            <div class="card-body">
+              <div class="grid-3" id="gridKontakDarurat"></div>
             </div>
           </div>
         </section>
@@ -913,6 +945,76 @@
         <div class="modal-footer">
           <button type="button" class="btn btn-outline" data-close="modalInventaris">Batal</button>
           <button type="submit" class="btn btn-primary">Simpan Barang</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL PENGURUS -->
+  <div class="modal-backdrop" id="modalPengurus">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modalPengurusTitle">Tambah Pengurus RT</h3>
+        <button class="modal-close" data-close="modalPengurus">&times;</button>
+      </div>
+      <form id="formPengurus">
+        <div class="modal-body">
+          <input type="hidden" id="pengurusId" />
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="pengurusJabatan">Jabatan *</label>
+              <input type="text" id="pengurusJabatan" class="input-control" placeholder="Contoh: Ketua RT 01" required />
+            </div>
+            <div class="form-group">
+              <label for="pengurusNama">Nama Lengkap *</label>
+              <input type="text" id="pengurusNama" class="input-control" required />
+            </div>
+            <div class="form-group full">
+              <label for="pengurusHp">No. HP / WhatsApp *</label>
+              <input type="text" id="pengurusHp" class="input-control" placeholder="08xxxxxxxxxx" required />
+            </div>
+            <div class="form-group full">
+              <label for="pengurusTugas">Tugas / Bidang *</label>
+              <textarea id="pengurusTugas" class="textarea-control" rows="2" required></textarea>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close="modalPengurus">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Pengurus</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL KONTAK PENTING -->
+  <div class="modal-backdrop" id="modalKontak">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modalKontakTitle">Tambah Kontak Penting</h3>
+        <button class="modal-close" data-close="modalKontak">&times;</button>
+      </div>
+      <form id="formKontak">
+        <div class="modal-body">
+          <input type="hidden" id="kontakId" />
+          <div class="form-grid">
+            <div class="form-group full">
+              <label for="kontakNama">Nama Layanan / Pihak *</label>
+              <input type="text" id="kontakNama" class="input-control" placeholder="Contoh: Puskesmas Tunggorono" required />
+            </div>
+            <div class="form-group full">
+              <label for="kontakNomor">Nomor Telepon / HP *</label>
+              <input type="text" id="kontakNomor" class="input-control" placeholder="Contoh: 119 / (0321) 862345" required />
+            </div>
+            <div class="form-group full">
+              <label for="kontakKet">Keterangan *</label>
+              <input type="text" id="kontakKet" class="input-control" placeholder="Contoh: Pertolongan medis darurat" required />
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close="modalKontak">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Kontak</button>
         </div>
       </form>
     </div>
