@@ -12,9 +12,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/style.css?v=6" />
+  <script>try{var t=localStorage.getItem('rt01_theme_v1')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 </head>
 <body class="login-page">
+  <button type="button" class="theme-toggle login-theme-toggle" data-theme-toggle aria-label="Ganti tema"></button>
   <div class="login-card">
     <div class="login-header">
       <div class="brand-logo">RT</div>
@@ -62,6 +64,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/supabase.js"></script>
 
+  <script src="js/theme.js"></script>
   <script src="js/store.js"></script>
   <script src="js/login.js"></script>
 </body>
