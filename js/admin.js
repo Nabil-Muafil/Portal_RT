@@ -488,7 +488,7 @@ function renderAdmins() {
         <td>
           ${a.isPrimary || isSelf
             ? '<span style="font-size:0.78rem; color:var(--text-muted);">Terlindungi</span>'
-            : `<button class="btn btn-danger-outline btn-sm" onclick="deleteAdmin(${a.id})">Hapus</button>`}
+            : `<button class="btn btn-danger-outline btn-sm" onclick="deleteAdmin('${escapeHtml(a.id)}')">Hapus</button>`}
         </td>
       </tr>
     `;
@@ -633,19 +633,19 @@ function renderPengurusDanKontak() {
 function renderPendaftaranWarga() {
   const tbody = document.getElementById('tbodyPendaftaranWarga');
   if (!tbody) return;
-  const list = state.pendaftaranWarga || [];
+  const allList = state.pendaftaranWarga || [];
+  const list = allList.filter((p) => p.status !== 'Disetujui');
   const menunggu = list.filter((p) => p.status === 'Menunggu').length;
+  const ditolak = list.filter((p) => p.status === 'Ditolak').length;
   const summaryEl = document.getElementById('pendaftaranWargaSummary');
   if (summaryEl) {
-    summaryEl.textContent = `${menunggu} menunggu verifikasi • ${list.length} total pendaftaran`;
+    summaryEl.textContent = ditolak > 0
+      ? `${menunggu} menunggu verifikasi • ${ditolak} ditolak`
+      : `${menunggu} menunggu verifikasi`;
   }
 
   tbody.innerHTML = list.map((p) => {
-    const badgeCls = p.status === 'Disetujui'
-      ? 'badge-success'
-      : p.status === 'Ditolak'
-        ? 'badge-danger'
-        : 'badge-warning';
+    const badgeCls = p.status === 'Ditolak' ? 'badge-danger' : 'badge-warning';
     const actions = p.status === 'Menunggu'
       ? `
         <button class="btn btn-primary btn-sm" onclick="openSetujuiWarga(${p.id})">Setujui</button>
@@ -672,7 +672,7 @@ function renderPendaftaranWarga() {
         <td><div style="display:flex; gap:0.35rem; flex-wrap:wrap;">${actions}</div></td>
       </tr>
     `;
-  }).join('') || '<tr><td colspan="7" class="empty-state">Belum ada pendaftaran warga baru.</td></tr>';
+  }).join('') || '<tr><td colspan="7" class="empty-state">Semua pendaftaran warga sudah diverifikasi.</td></tr>';
 }
 
 window.openSetujuiWarga = function (id) {
