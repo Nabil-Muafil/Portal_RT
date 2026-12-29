@@ -1446,8 +1446,44 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         formDaftarWarga.reset();
         clearDraftWarga();
+        if (typeof updateUmurPreview === 'function') updateUmurPreview();
+
         const successBox = document.getElementById('daftarWargaSuccess');
-        if (successBox) successBox.style.display = 'block';
+        if (successBox) {
+          const kontakPengurus = (state.pengurus || []).filter((p) => {
+            const role = String(p.jabatan || '').toLowerCase();
+            return (role.includes('ketua') && !role.includes('wakil')) || role.includes('sekretaris');
+          });
+          const waButtonsHtml = kontakPengurus
+            .map((p) => {
+              const baseWa = toWhatsAppUrl(p.hp);
+              if (!baseWa) return '';
+              const pesan = encodeURIComponent(
+                `Halo ${p.jabatan} (${p.nama}), saya ${nama} (${alamat}) baru saja mengirim pendaftaran warga baru di Portal RT 01 RW 06. Mohon dibantu untuk verifikasinya. Terima kasih.`
+              );
+              return `<a href="${baseWa}?text=${pesan}" target="_blank" rel="noopener" class="btn btn-primary btn-sm">WA ${escapeHtml(p.jabatan)} — ${escapeHtml(p.nama)}</a>`;
+            })
+            .filter(Boolean)
+            .join('');
+
+          successBox.innerHTML = `
+            <div>Pendaftaran atas nama <strong>${escapeHtml(nama)}</strong> berhasil dikirim dan sedang menunggu verifikasi Pengurus RT 01 RW 06.</div>
+            ${waButtonsHtml ? `
+              <div style="margin-top:0.75rem; font-size:0.84rem; font-weight:500; color:var(--text);">
+                Ingin segera dikonfirmasi? Hubungi langsung pengurus via WhatsApp:
+              </div>
+              <div style="margin-top:0.5rem; display:flex; gap:0.5rem; flex-wrap:wrap;">
+                ${waButtonsHtml}
+              </div>
+            ` : `
+              <div style="margin-top:0.55rem; font-size:0.83rem; font-weight:500; color:var(--text-muted);">
+                Anda dapat menghubungi pengurus melalui menu <button type="button" class="btn btn-outline btn-sm" style="margin-left:0.25rem;" onclick="navigateTo('pengurus')">Pengurus &amp; Kontak</button>
+              </div>
+            `}
+          `;
+          successBox.style.display = 'block';
+          successBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
         showToast('Pendaftaran warga baru berhasil dikirim untuk diverifikasi.');
       } catch (err) {
         showSuratAlert({
