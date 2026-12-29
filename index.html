@@ -30,7 +30,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=9" />
+  <link rel="stylesheet" href="css/style.css?v=10" />
   <script>try{var t=localStorage.getItem('rt01_theme_v1')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 </head>
 <body>
@@ -150,8 +150,44 @@
         <!-- 1. DASHBOARD -->
         <section class="page-section active" id="page-dashboard">
           <div class="greeting-banner" id="greetingBanner"></div>
-          <div class="stats-grid" id="dashboardStats"></div>
-
+          <div class="quick-actions-grid" id="dashboardQuickActions">
+            <button type="button" class="quick-action-btn" onclick="navigateTo('surat')">
+              <span class="quick-action-icon teal">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+              </span>
+              <span class="quick-action-text">
+                <div class="quick-action-title">Ajukan Surat</div>
+                <div class="quick-action-sub">Surat pengantar RT</div>
+              </span>
+            </button>
+            <button type="button" class="quick-action-btn" onclick="navigateTo('laporan')">
+              <span class="quick-action-icon amber">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+              </span>
+              <span class="quick-action-text">
+                <div class="quick-action-title">Kirim Aduan</div>
+                <div class="quick-action-sub">Aspirasi &amp; laporan</div>
+              </span>
+            </button>
+            <button type="button" class="quick-action-btn" onclick="navigateTo('daftar-warga')">
+              <span class="quick-action-icon blue">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+              </span>
+              <span class="quick-action-text">
+                <div class="quick-action-title">Daftar Warga</div>
+                <div class="quick-action-sub">Pendataan warga baru</div>
+              </span>
+            </button>
+            <button type="button" class="quick-action-btn" onclick="navigateTo('keuangan')">
+              <span class="quick-action-icon green">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+              </span>
+              <span class="quick-action-text">
+                <div class="quick-action-title">Cek Kas RT</div>
+                <div class="quick-action-sub">Transparansi keuangan</div>
+              </span>
+            </button>
+          </div>
           <div class="grid-2">
             <div class="card">
               <div class="card-header">
@@ -180,27 +216,29 @@
             </div>
           </div>
 
-          <div class="grid-2">
-            <div class="card">
-              <div class="card-header">
-                <div>
-                  <div class="card-title">Ringkasan Demografi & Iuran</div>
-                  <div class="card-subtitle">Proporsi warga dan status iuran bulan ini</div>
-                </div>
+          <div class="card" style="margin-bottom:1.15rem;">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Jadwal Ronda Hari Ini</div>
               </div>
-              <div class="card-body" id="dashboardDemografi"></div>
+              <button class="btn btn-outline btn-sm" onclick="navigateTo('ronda')">Jadwal Lengkap</button>
             </div>
-
-            <div class="card">
-              <div class="card-header">
-                <div>
-                  <div class="card-title">Jadwal Ronda Hari Ini</div>
-                </div>
-                <button class="btn btn-outline btn-sm" onclick="navigateTo('ronda')">Jadwal Lengkap</button>
-              </div>
-              <div class="card-body" id="dashboardRonda"></div>
-            </div>
+            <div class="card-body" id="dashboardRonda"></div>
           </div>
+
+          <div class="stats-grid" id="dashboardStats"></div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Ringkasan Demografi & Iuran</div>
+                <div class="card-subtitle">Proporsi warga dan status iuran bulan ini</div>
+              </div>
+            </div>
+            <div class="card-body" id="dashboardDemografi"></div>
+          </div>
+
+          <div id="dashboardQuickContacts"></div>
         </section>
 
         <!-- 2. DIREKTORI WARGA (READ-ONLY UNTUK USER BIASA) -->
@@ -885,6 +923,6 @@
 
   <script src="js/theme.js"></script>
   <script src="js/store.js?v=20261229n"></script>
-  <script src="js/main.js?v=20261229r"></script>
+  <script src="js/main.js?v=20261229t"></script>
 </body>
 </html>

@@ -90,6 +90,22 @@ function renderAdminGreeting() {
   `;
 }
 
+window.quickAdminAction = function (target) {
+  if (target === 'pengumuman') {
+    navigateTo('pengumuman');
+    const btn = document.getElementById('btnTambahPengumuman');
+    if (btn) btn.click();
+  } else if (target === 'event') {
+    navigateTo('event');
+    const btn = document.getElementById('btnTambahEvent');
+    if (btn) btn.click();
+  } else if (target === 'kas') {
+    navigateTo('keuangan');
+    const btn = document.getElementById('btnTambahKas');
+    if (btn) btn.click();
+  }
+};
+
 function renderDashboard() {
   renderAdminGreeting();
   const kkList = getUniqueKKList(state);
@@ -97,20 +113,38 @@ function renderDashboard() {
   const pendingSurat = state.surat.filter((s) => s.status !== 'Selesai').length;
   const openLaporan = state.laporan.filter((l) => l.status !== 'Selesai').length;
 
+  const verifyAlertEl = document.getElementById('adminVerifyAlert');
+  if (verifyAlertEl) {
+    const pendingVerifyCount = (state.pendaftaranWarga || []).filter((p) => p.status !== 'Disetujui').length;
+    if (pendingVerifyCount > 0) {
+      verifyAlertEl.innerHTML = `
+        <div class="alert-banner-action">
+          <div>
+            <div class="alert-banner-title">Ada ${pendingVerifyCount} pendaftar warga menunggu verifikasi</div>
+            <div class="alert-banner-sub">Tinjau data warga baru agar segera masuk ke Direktori Warga.</div>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" onclick="navigateTo('pendaftaran-warga')">Periksa Sekarang</button>
+        </div>
+      `;
+    } else {
+      verifyAlertEl.innerHTML = '';
+    }
+  }
+
   document.getElementById('adminStats').innerHTML = `
-    <div class="stat-card">
+    <div class="stat-card is-clickable" onclick="navigateTo('warga')" title="Kelola Data Warga">
       <div><div class="stat-label">Total Warga & KK</div><div class="stat-value">${state.warga.length} Jiwa</div><div class="stat-sub">${kkList.length} Kepala Keluarga</div></div>
       <div class="stat-icon teal">KK</div>
     </div>
-    <div class="stat-card">
+    <div class="stat-card is-clickable" onclick="navigateTo('keuangan')" title="Kelola Kas & Iuran">
       <div><div class="stat-label">Saldo Kas RT</div><div class="stat-value">${formatRupiah(saldo)}</div><div class="stat-sub">${state.kas.length} transaksi tercatat</div></div>
       <div class="stat-icon green">Rp</div>
     </div>
-    <div class="stat-card">
+    <div class="stat-card is-clickable" onclick="navigateTo('surat')" title="Kelola Surat Menyurat">
       <div><div class="stat-label">Surat Perlu Diproses</div><div class="stat-value">${pendingSurat} Berkas</div><div class="stat-sub">Dari ${state.surat.length} total surat</div></div>
       <div class="stat-icon amber">SRT</div>
     </div>
-    <div class="stat-card">
+    <div class="stat-card is-clickable" onclick="navigateTo('laporan')" title="Tindak Lanjut Aduan">
       <div><div class="stat-label">Aduan Belum Selesai</div><div class="stat-value">${openLaporan} Laporan</div><div class="stat-sub">${(state.events || []).length} acara terdekat aktif</div></div>
       <div class="stat-icon blue">ADU</div>
     </div>
@@ -306,8 +340,9 @@ function renderSurat() {
   document.getElementById('tbodySurat').innerHTML = rows.map((s) => `
     <tr>
       <td>
-        <div style="font-weight:700;">${escapeHtml(s.nomor)}</div>
+        <div style="font-weight:700;">${s.nomor ? escapeHtml(s.nomor) : '<span style="color:var(--text-muted); font-style:italic; font-weight:500;">Belum bernomor</span>'}</div>
         <div style="font-size:0.78rem; color:var(--text-muted);">${formatTanggal(s.tanggal)}</div>
+        <button class="btn btn-outline btn-sm" style="margin-top:0.35rem;" onclick="editNomorSurat(${s.id})">Edit Nomor</button>
       </td>
       <td>
         <div style="font-weight:600;">${escapeHtml(s.pemohon)}</div>
@@ -325,7 +360,6 @@ function renderSurat() {
       <td>
         <div style="display:flex; gap:0.35rem; flex-wrap:wrap;">
           ${s.ktp_url ? `<button class="btn btn-outline btn-sm" onclick="previewLampiran('${escapeHtml(s.ktp_url)}', 'ktp-${escapeHtml(s.nik)}.jpg', 'Foto KTP Pemohon')">Lihat KTP</button>` : ''}
-          <button class="btn btn-outline btn-sm" onclick="editNomorSurat(${s.id})">Edit Nomor</button>
           <button class="btn btn-outline btn-sm" onclick="previewSurat(${s.id})">Cetak</button>
           <button class="btn btn-danger-outline btn-sm" onclick="deleteSurat(${s.id})">Hapus</button>
         </div>
@@ -2463,13 +2497,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('formSurat').addEventListener('submit', async (e) => {
     e.preventDefault();
     try {
-      const { data: nomorOtomatis, error: errNomor } = await sb.rpc('get_next_nomor_surat');
-      if (errNomor || !nomorOtomatis) {
-        throw errNomor || new Error('Gagal membuat nomor surat otomatis.');
-      }
-
       const payload = {
-        nomor: nomorOtomatis,
+        nomor: '',
         tanggal: getTodayLocalISO(),
         pemohon: document.getElementById('suratPemohon').value.trim(),
         nik: document.getElementById('suratNik').value.trim(),
@@ -2483,7 +2512,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (error) throw error;
       closeModal('modalSurat');
       await refreshAdminData();
-      showToast(`Surat ${nomorOtomatis} berhasil dibuat.`);
+      showToast('Surat berhasil dibuat. Silakan isi nomor lewat tombol Edit Nomor.');
     } catch (err) {
       alert('Gagal membuat surat: ' + (err.message || 'Terjadi kesalahan.'));
     }

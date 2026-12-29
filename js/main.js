@@ -141,7 +141,7 @@ function renderDashboard() {
     : Number(stats.kontrak || 0);
 
   document.getElementById('dashboardStats').innerHTML = `
-    <div class="stat-card">
+    <div class="stat-card is-clickable" onclick="navigateTo('warga')" title="Lihat Direktori Warga">
       <div>
         <div class="stat-label">Total Warga Terdata</div>
         <div class="stat-value">${totalWarga} Jiwa</div>
@@ -151,7 +151,7 @@ function renderDashboard() {
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
       </div>
     </div>
-    <div class="stat-card">
+    <div class="stat-card is-clickable" onclick="navigateTo('warga')" title="Lihat Direktori Warga">
       <div>
         <div class="stat-label">Kepala Keluarga (KK)</div>
         <div class="stat-value">${totalKKCount} KK</div>
@@ -161,7 +161,7 @@ function renderDashboard() {
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
       </div>
     </div>
-    <div class="stat-card">
+    <div class="stat-card is-clickable" onclick="navigateTo('keuangan')" title="Lihat Transparansi Kas RT">
       <div>
         <div class="stat-label">Saldo Kas RT 01</div>
         <div class="stat-value">${formatRupiah(saldo)}</div>
@@ -171,7 +171,7 @@ function renderDashboard() {
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
       </div>
     </div>
-    <div class="stat-card">
+    <div class="stat-card is-clickable" onclick="navigateTo('surat')" title="Lihat Layanan Surat">
       <div>
         <div class="stat-label">Pengajuan Surat Anda</div>
         <div class="stat-value">${pendingSurat} Berkas</div>
@@ -257,6 +257,38 @@ function renderDashboard() {
       </ul>
     </div>
   `;
+
+  // Strip kontak cepat pengurus di bawah Beranda
+  const quickContactEl = document.getElementById('dashboardQuickContacts');
+  if (quickContactEl) {
+    const pengurusList = state.pengurus || [];
+    const toWaHref = (hp) => {
+      const digits = String(hp || '').replace(/\D/g, '');
+      if (!digits) return '';
+      const norm = digits.startsWith('0') ? `62${digits.slice(1)}` : digits;
+      return `https://wa.me/${norm}?text=${encodeURIComponent('Halo Pengurus RT 01 RW 06, saya warga ingin menanyakan informasi.')}`;
+    };
+    const ketua = pengurusList.find((p) => /ketua\s*rt/i.test(p.jabatan || ''));
+    const sekretaris = pengurusList.find((p) => /sekretaris/i.test(p.jabatan || ''));
+    const waBtns = [];
+    if (ketua && ketua.hp) {
+      waBtns.push(`<a href="${toWaHref(ketua.hp)}" target="_blank" rel="noopener" class="btn btn-primary btn-sm">WA Ketua RT</a>`);
+    }
+    if (sekretaris && sekretaris.hp) {
+      waBtns.push(`<a href="${toWaHref(sekretaris.hp)}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">WA Sekretaris</a>`);
+    }
+    waBtns.push(`<button type="button" class="btn btn-outline btn-sm" onclick="navigateTo('pengurus')">Semua Kontak</button>`);
+
+    quickContactEl.innerHTML = `
+      <div class="quick-contact-strip">
+        <div>
+          <div class="quick-contact-info">Butuh bantuan cepat?</div>
+          <div class="quick-contact-sub">Hubungi Pengurus RT 01 RW 06 atau cek kontak darurat.</div>
+        </div>
+        <div class="quick-contact-actions">${waBtns.join('')}</div>
+      </div>
+    `;
+  }
 }
 
 function renderWarga() {
@@ -1229,13 +1261,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       submitBtn.textContent = 'Mengunggah...';
       const uploadedKtp = await uploadMedia('surat-ktp', pendingSuratKtpFile);
-      const { data: nomorOtomatis, error: errNomor } = await sb.rpc('get_next_nomor_surat');
-      if (errNomor || !nomorOtomatis) {
-        throw errNomor || new Error('Gagal membuat nomor surat otomatis.');
-      }
 
       const payload = {
-        nomor: nomorOtomatis,
+        nomor: '',
         tanggal: getTodayLocalISO(),
         pemohon: pemohonVal,
         nik: nikVal,

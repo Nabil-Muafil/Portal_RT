@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=8" />
+  <link rel="stylesheet" href="css/style.css?v=10" />
   <script>try{var t=localStorage.getItem('rt01_theme_v1')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 </head>
 <body>
@@ -134,6 +134,45 @@
         <!-- 1. DASHBOARD ADMIN -->
         <section class="page-section active" id="page-dashboard">
           <div class="greeting-banner" id="adminGreetingBanner"></div>
+          <div id="adminVerifyAlert"></div>
+          <div class="quick-actions-grid" id="adminQuickActions">
+            <button type="button" class="quick-action-btn" onclick="quickAdminAction('pengumuman')">
+              <span class="quick-action-icon teal">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+              </span>
+              <span class="quick-action-text">
+                <div class="quick-action-title">+ Pengumuman</div>
+                <div class="quick-action-sub">Buat info terbaru</div>
+              </span>
+            </button>
+            <button type="button" class="quick-action-btn" onclick="quickAdminAction('event')">
+              <span class="quick-action-icon blue">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              </span>
+              <span class="quick-action-text">
+                <div class="quick-action-title">+ Acara</div>
+                <div class="quick-action-sub">Agenda warga RT</div>
+              </span>
+            </button>
+            <button type="button" class="quick-action-btn" onclick="quickAdminAction('kas')">
+              <span class="quick-action-icon green">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+              </span>
+              <span class="quick-action-text">
+                <div class="quick-action-title">+ Catat Kas</div>
+                <div class="quick-action-sub">Masuk / keluar kas</div>
+              </span>
+            </button>
+            <button type="button" class="quick-action-btn" onclick="navigateTo('pendaftaran-warga')">
+              <span class="quick-action-icon amber">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/></svg>
+              </span>
+              <span class="quick-action-text">
+                <div class="quick-action-title">Verifikasi Warga</div>
+                <div class="quick-action-sub">Cek pendaftar baru</div>
+              </span>
+            </button>
+          </div>
           <div class="stats-grid" id="adminStats"></div>
           <div class="grid-2">
             <div class="card">
@@ -1403,6 +1442,6 @@
   <script src="js/supabase.js?v=20261229c"></script>
   <script src="js/theme.js"></script>
   <script src="js/store.js?v=20261229n"></script>
-  <script src="js/admin.js?v=20261229m"></script>
+  <script src="js/admin.js?v=20261229o"></script>
 </body>
 </html>
