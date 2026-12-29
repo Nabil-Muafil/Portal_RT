@@ -724,6 +724,40 @@ tbody tr:last-child td {
 .badge-neutral { background: #e2e8f0; color: #334155; }
 .badge-teal { background: var(--primary-soft); color: var(--primary); }
 
+.badge-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  padding: 0.22rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: #fee2e2;
+  color: #dc2626;
+  white-space: nowrap;
+}
+
+.live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #dc2626;
+  animation: livePulse 1.4s infinite ease-in-out;
+}
+
+@keyframes livePulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.55);
+  }
+  50% {
+    opacity: 0.65;
+    transform: scale(1.15);
+    box-shadow: 0 0 0 5px rgba(220, 38, 38, 0);
+  }
+}
+
 /* Tabs */
 .tabs {
   display: flex;
@@ -1215,6 +1249,64 @@ tbody tr:last-child td {
   font-size: 0.7rem;
   color: var(--text-muted);
   margin-top: 0.1rem;
+}
+
+/* Compact 24h Split Time Input */
+.time-split {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.time-box {
+  width: 50px;
+  height: 38px;
+  text-align: center;
+  font-weight: 700;
+  font-size: 0.95rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-muted);
+  color: var(--text);
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+}
+
+.time-box::placeholder {
+  color: #cbd5e1;
+  font-weight: 700;
+}
+
+.time-box:focus {
+  border-color: var(--primary);
+  background: var(--surface);
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
+}
+
+.time-box.is-invalid {
+  border-color: var(--danger);
+  background: #fef2f2;
+}
+
+.time-sep {
+  font-weight: 800;
+  font-size: 1rem;
+  color: var(--text-muted);
+}
+
+.time-unit {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-left: 0.15rem;
+}
+
+.time-error {
+  font-size: 0.76rem;
+  color: var(--danger);
+  font-weight: 600;
+  min-height: 1rem;
+  margin-top: 0.2rem;
 }
 
 @keyframes slideUp {

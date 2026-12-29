@@ -8,8 +8,8 @@ const PAGE_META = {
     subtitle: 'Daftar penduduk RT 01 RW 06 Kelurahan Tunggorono',
   },
   keuangan: {
-    title: 'Transparansi Kas & Iuran',
-    subtitle: 'Laporan buku kas RT dan status iuran bulanan per KK',
+    title: 'Transparansi Kas RT',
+    subtitle: 'Laporan pemasukan dan pengeluaran buku kas RT 01 RW 06',
   },
   surat: {
     title: 'Ajukan Surat Pengantar',
@@ -162,7 +162,10 @@ function renderDashboard() {
     .sort((a, b) => a.tanggal.localeCompare(b.tanggal));
   document.getElementById('dashboardEvents').innerHTML = sortedEvents.slice(0, 3).map((ev) => `
     <div class="feed-item" style="flex-direction:row; align-items:center; justify-content:space-between; gap:0.75rem;">
-      <span class="feed-item-title">${escapeHtml(ev.nama)}</span>
+      <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+        <span class="feed-item-title">${escapeHtml(ev.nama)}</span>
+        ${isEventOngoing(ev) ? '<span class="badge-live"><span class="live-dot"></span>Sedang Berlangsung</span>' : ''}
+      </div>
       <button class="btn btn-outline btn-sm" onclick="showDetailEvent(${ev.id})">Lihat Acara</button>
     </div>
   `).join('') || '<div class="empty-state">Belum ada acara terdekat.</div>';
@@ -238,7 +241,7 @@ function renderWarga() {
     : (state.direktoriWarga || []);
 
   if (!sourceList.length) {
-    tbody.innerHTML = '<tr><td colspan="5" class="empty-state">Belum ada data kepala keluarga.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="6" class="empty-state">Belum ada data kepala keluarga.</td></tr>';
     return;
   }
 
@@ -254,17 +257,19 @@ function renderWarga() {
   });
 
   if (!filtered.length) {
-    tbody.innerHTML = '<tr><td colspan="5" class="empty-state">Tidak ada data kepala keluarga yang cocok.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="6" class="empty-state">Tidak ada data kepala keluarga yang cocok.</td></tr>';
     return;
   }
 
   tbody.innerHTML = filtered.map((w) => {
+    const kkVal = w.no_kk || w.kk || '';
     const clickAttr = useFull && w.kk
       ? `style="cursor:pointer;" onclick="showAnggotaKeluarga('${escapeHtml(w.kk)}')" title="Klik untuk melihat anggota keluarga"`
       : `style="cursor:pointer;" onclick="showAnggotaKeluargaPublic(${Number(w.id)})" title="Klik untuk melihat anggota keluarga"`;
     return `
       <tr ${clickAttr}>
         <td style="font-weight:700;">${escapeHtml(w.nama)}</td>
+        <td><code>${escapeHtml(kkVal ? maskLeadingDigits(kkVal) : '-')}</code></td>
         <td>${w.gender === 'Laki-laki' ? 'L' : 'P'}</td>
         <td>${escapeHtml(w.alamat)}</td>
         <td><span class="badge ${w.status === 'Tetap' ? 'badge-teal' : 'badge-warning'}">${escapeHtml(w.status)}</span></td>
@@ -282,7 +287,7 @@ window.showAnggotaKeluarga = function (kk) {
   document.getElementById('modalKeluargaTitle').textContent = `Keluarga ${kepala.nama}`;
   document.getElementById('modalKeluargaBody').innerHTML = `
     <div style="margin-bottom:1rem; font-size:0.86rem; color:var(--text-muted);">
-      <div><strong>No. KK:</strong> ${escapeHtml(kk)}</div>
+      <div><strong>No. KK:</strong> <code>${escapeHtml(maskLeadingDigits(kk))}</code></div>
       <div><strong>Alamat:</strong> ${escapeHtml(kepala.alamat)}</div>
     </div>
     <div class="table-wrap">
@@ -290,7 +295,6 @@ window.showAnggotaKeluarga = function (kk) {
         <thead>
           <tr>
             <th>Nama Lengkap</th>
-            <th>NIK</th>
             <th>Hubungan</th>
             <th>L/P</th>
             <th>Status</th>
@@ -300,7 +304,6 @@ window.showAnggotaKeluarga = function (kk) {
           ${anggota.map((a) => `
             <tr>
               <td style="font-weight:700;">${escapeHtml(a.nama)}</td>
-              <td><code>${escapeHtml(a.nik)}</code></td>
               <td>${escapeHtml(getHubunganLabel(a, state.warga))}</td>
               <td>${a.gender === 'Laki-laki' ? 'L' : 'P'}</td>
               <td><span class="badge ${a.status === 'Tetap' ? 'badge-teal' : 'badge-warning'}">${escapeHtml(a.status)}</span></td>
@@ -333,10 +336,12 @@ window.showAnggotaKeluargaPublic = async function (kepalaId) {
   }
 
   const headRow = anggota.find((a) => a.hubungan === 'Kepala Keluarga') || kepala || anggota[0];
+  const kkVal = headRow.no_kk || headRow.kk || kepala?.no_kk || '';
   titleEl.textContent = `Keluarga ${headRow.nama}`;
 
   bodyEl.innerHTML = `
     <div style="margin-bottom:1rem; font-size:0.86rem; color:var(--text-muted);">
+      ${kkVal ? `<div><strong>No. KK:</strong> <code>${escapeHtml(maskLeadingDigits(kkVal))}</code></div>` : ''}
       <div><strong>Alamat:</strong> ${escapeHtml(headRow.alamat || kepala?.alamat || '-')}</div>
     </div>
     <div class="table-wrap">
@@ -402,47 +407,6 @@ function renderKeuangan() {
       </td>
     </tr>
   `).join('') || '<tr><td colspan="5" class="empty-state">Belum ada transaksi kas.</td></tr>';
-
-  renderIuranChecklist();
-}
-
-function renderIuranChecklist() {
-  const selectBulan = document.getElementById('selectBulanIuran');
-  if (!selectBulan.options.length) {
-    BULAN_LIST.forEach((b) => {
-      const opt = document.createElement('option');
-      opt.value = b;
-      opt.textContent = b;
-      if (b === 'Desember 2026') opt.selected = true;
-      selectBulan.appendChild(opt);
-    });
-  }
-  const bulan = selectBulan.value;
-  const paidList = state.iuran[bulan] || [];
-  const kkList = getUniqueKKList(state);
-
-  if (kkList.length > 0) {
-    document.getElementById('tbodyIuran').innerHTML = kkList.map((item) => {
-      const isPaid = paidList.includes(item.kk);
-      return `
-        <tr>
-          <td style="font-weight:600;">${escapeHtml(item.kepala)}</td>
-          <td>${escapeHtml(item.alamat)}</td>
-          <td>${renderStatusBadge(isPaid ? 'Lunas' : 'Belum Lunas')}</td>
-        </tr>
-      `;
-    }).join('');
-  } else if (paidList.length > 0) {
-    document.getElementById('tbodyIuran').innerHTML = paidList.map((kk, idx) => `
-      <tr>
-        <td style="font-weight:600;">KK #${idx + 1} (${escapeHtml(kk.slice(0, 6))}••••)</td>
-        <td>RT 01 RW 06 Kel. Tunggorono</td>
-        <td>${renderStatusBadge('Lunas')}</td>
-      </tr>
-    `).join('');
-  } else {
-    document.getElementById('tbodyIuran').innerHTML = '<tr><td colspan="3" class="empty-state">Belum ada data pembayaran iuran bulan ini.</td></tr>';
-  }
 }
 
 function renderSurat() {
@@ -492,7 +456,10 @@ function renderKegiatan() {
   document.getElementById('listEvents').innerHTML = sortedEvents.map((ev) => `
     <div class="feed-item">
       <div class="feed-item-header">
-        <span class="feed-item-title">${escapeHtml(ev.nama)}</span>
+        <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+          <span class="feed-item-title">${escapeHtml(ev.nama)}</span>
+          ${isEventOngoing(ev) ? '<span class="badge-live"><span class="live-dot"></span>Sedang Berlangsung</span>' : ''}
+        </div>
         <span class="badge badge-info">${formatTanggal(ev.tanggal)}</span>
       </div>
       <div class="feed-item-meta">${escapeHtml(ev.waktu)} • ${escapeHtml(ev.lokasi)}</div>
@@ -763,6 +730,9 @@ window.previewSurat = function (id) {
 };
 
 document.addEventListener('DOMContentLoaded', async () => {
+  document.querySelectorAll('form').forEach((el) => el.setAttribute('autocomplete', 'off'));
+  document.querySelectorAll('input').forEach((el) => el.setAttribute('autocomplete', 'one-time-code'));
+
   const session = getSession();
   const linkAdmin = document.getElementById('linkPanelAdmin');
   if (session) {
@@ -815,7 +785,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById(id).addEventListener('input', renderWarga);
   });
   document.getElementById('filterJenisKas').addEventListener('change', renderKeuangan);
-  document.getElementById('selectBulanIuran').addEventListener('change', renderIuranChecklist);
   document.getElementById('filterStatusSurat').addEventListener('change', renderSurat);
 
   document.getElementById('btnTambahSurat').addEventListener('click', () => {
@@ -896,10 +865,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   document.getElementById('formLaporan').addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (!pendingLaporanFile) {
-      alert('Foto bukti wajib diunggah.');
-      return;
-    }
     if (typeof sb === 'undefined') {
       alert('Koneksi Supabase belum tersedia.');
       return;
@@ -908,17 +873,21 @@ document.addEventListener('DOMContentLoaded', async () => {
     const submitBtn = e.target.querySelector('button[type="submit"]');
     const origText = submitBtn.textContent;
     submitBtn.disabled = true;
-    submitBtn.textContent = 'Mengunggah...';
+    submitBtn.textContent = pendingLaporanFile ? 'Mengunggah...' : 'Mengirim...';
 
     try {
-      const uploaded = await uploadMedia('laporan', pendingLaporanFile);
+      let fotoUrl = '';
+      if (pendingLaporanFile) {
+        const uploaded = await uploadMedia('laporan', pendingLaporanFile);
+        fotoUrl = uploaded.url;
+      }
       const payload = {
         tanggal: getTodayLocalISO(),
         pelapor: document.getElementById('laporanPelapor').value.trim(),
         kategori: document.getElementById('laporanKategori').value,
         judul: document.getElementById('laporanJudul').value.trim(),
         isi: document.getElementById('laporanIsi').value.trim(),
-        foto_url: uploaded.url,
+        foto_url: fotoUrl,
         status: 'Baru',
       };
 

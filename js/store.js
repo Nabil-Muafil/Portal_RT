@@ -124,11 +124,6 @@ function mapEventToDb(ev) {
   };
 }
 
-function isEventArchived(ev) {
-  if (!ev) return false;
-  return Boolean(ev.selesai) || !isUpcomingOrToday(ev.tanggal);
-}
-
 function mapLaporanFromDb(r) {
   return {
     id: r.id,
@@ -420,6 +415,13 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
+function maskLeadingDigits(str, visibleTail = 4) {
+  const s = String(str ?? '').trim();
+  if (!s) return '-';
+  if (s.length <= visibleTail) return s;
+  return '•'.repeat(s.length - visibleTail) + s.slice(-visibleTail);
+}
+
 function formatRupiah(num) {
   return 'Rp ' + Number(num || 0).toLocaleString('id-ID');
 }
@@ -448,7 +450,59 @@ function getTodayLocalISO() {
 
 function isUpcomingOrToday(dateStr) {
   if (!dateStr) return false;
-  return dateStr >= getTodayLocalISO();
+  const normalized = String(dateStr).trim().slice(0, 10);
+  return normalized >= getTodayLocalISO();
+}
+
+function isEventTimePassedToday(ev) {
+  if (!ev || !ev.tanggal || !ev.waktu) return false;
+  const eventDate = String(ev.tanggal).trim().slice(0, 10);
+  if (eventDate !== getTodayLocalISO()) return false;
+
+  // Cari format jam seperti 10.00 atau 10:00 (ambil jam terakhir sebagai waktu selesai)
+  const matches = String(ev.waktu).match(/(\d{1,2})[:.](\d{2})/g);
+  if (!matches || matches.length === 0) return false;
+
+  const lastTime = matches[matches.length - 1];
+  const [hh, mm] = lastTime.split(/[:.]/).map(Number);
+  if (Number.isNaN(hh) || Number.isNaN(mm)) return false;
+
+  const now = new Date();
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  const endMinutes = hh * 60 + mm;
+  return nowMinutes > endMinutes;
+}
+
+function isEventArchived(ev) {
+  if (!ev) return false;
+  return Boolean(ev.selesai) || !isUpcomingOrToday(ev.tanggal) || isEventTimePassedToday(ev);
+}
+
+function isEventOngoing(ev) {
+  if (!ev || ev.selesai || !ev.tanggal || !ev.waktu) return false;
+  const eventDate = String(ev.tanggal).trim().slice(0, 10);
+  if (eventDate !== getTodayLocalISO()) return false;
+
+  const matches = String(ev.waktu).match(/(\d{1,2})[:.](\d{2})/g);
+  if (!matches || matches.length === 0) return false;
+
+  const [sh, sm] = matches[0].split(/[:.]/).map(Number);
+  if (Number.isNaN(sh) || Number.isNaN(sm)) return false;
+
+  const now = new Date();
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  const startMinutes = sh * 60 + sm;
+
+  if (nowMinutes < startMinutes) return false;
+
+  if (matches.length >= 2) {
+    const [eh, em] = matches[matches.length - 1].split(/[:.]/).map(Number);
+    if (!Number.isNaN(eh) && !Number.isNaN(em)) {
+      const endMinutes = eh * 60 + em;
+      if (nowMinutes > endMinutes) return false;
+    }
+  }
+  return true;
 }
 
 function showToast(msg) {

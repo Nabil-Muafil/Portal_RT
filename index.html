@@ -54,7 +54,7 @@
         </button>
         <button class="nav-item" data-page="keuangan">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
-          <span>Transparansi Kas & Iuran</span>
+          <span>Transparansi Kas RT</span>
         </button>
         <button class="nav-item" data-page="surat">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
@@ -189,7 +189,7 @@
             <div class="card-header">
               <div>
                 <div class="card-title">Direktori Warga RT 01 RW 06</div>
-                <div class="card-subtitle">Menampilkan daftar Kepala Keluarga. Klik baris untuk melihat anggota keluarga & NIK.</div>
+                <div class="card-subtitle">Menampilkan daftar Kepala Keluarga. Klik baris untuk melihat anggota keluarga.</div>
               </div>
             </div>
             <div class="card-body">
@@ -213,6 +213,7 @@
                   <thead>
                     <tr>
                       <th>Kepala Keluarga</th>
+                      <th>No. KK</th>
                       <th>L/P</th>
                       <th>Alamat / Blok</th>
                       <th>Status Tinggal</th>
@@ -226,75 +227,40 @@
           </div>
         </section>
 
-        <!-- 3. TRANSPARANSI KEUANGAN & IURAN (READ-ONLY) -->
+        <!-- 3. TRANSPARANSI KAS RT (READ-ONLY) -->
         <section class="page-section" id="page-keuangan">
           <div class="stats-grid" id="keuanganStats"></div>
 
-          <div class="tabs">
-            <button class="tab-btn active" data-tab="tab-kas">Laporan Buku Kas RT</button>
-            <button class="tab-btn" data-tab="tab-iuran">Status Iuran Bulanan</button>
-          </div>
-
-          <div id="tab-kas" class="tab-panel">
-            <div class="card">
-              <div class="card-header">
-                <div>
-                  <div class="card-title">Riwayat Transaksi Kas RT</div>
-                  <div class="card-subtitle">Transparansi pemasukan dan pengeluaran kas lingkungan</div>
-                </div>
-              </div>
-              <div class="card-body">
-                <div class="toolbar">
-                  <div class="filter-group">
-                    <select class="select-control" id="filterJenisKas">
-                      <option value="">Semua Transaksi</option>
-                      <option value="Masuk">Pemasukan</option>
-                      <option value="Keluar">Pengeluaran</option>
-                    </select>
-                  </div>
-                </div>
-                <div class="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Tanggal</th>
-                        <th>Keterangan</th>
-                        <th>Kategori</th>
-                        <th>Jenis</th>
-                        <th>Nominal</th>
-                      </tr>
-                    </thead>
-                    <tbody id="tbodyKas"></tbody>
-                  </table>
-                </div>
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Riwayat Transaksi Kas RT</div>
+                <div class="card-subtitle">Transparansi pemasukan dan pengeluaran kas lingkungan</div>
               </div>
             </div>
-          </div>
-
-          <div id="tab-iuran" class="tab-panel" style="display:none;">
-            <div class="card">
-              <div class="card-header">
-                <div>
-                  <div class="card-title">Status Iuran Warga Per KK (Rp 30.000 / Bulan)</div>
-                  <div class="card-subtitle">Meliputi iuran kebersihan, keamanan, dan kas sosial RT</div>
-                </div>
-                <div style="display:flex; gap:0.5rem; align-items:center;">
-                  <select class="select-control" id="selectBulanIuran"></select>
+            <div class="card-body">
+              <div class="toolbar">
+                <div class="filter-group">
+                  <select class="select-control" id="filterJenisKas">
+                    <option value="">Semua Transaksi</option>
+                    <option value="Masuk">Pemasukan</option>
+                    <option value="Keluar">Pengeluaran</option>
+                  </select>
                 </div>
               </div>
-              <div class="card-body">
-                <div class="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Kepala Keluarga</th>
-                        <th>Alamat / Rumah</th>
-                        <th>Status Pembayaran</th>
-                      </tr>
-                    </thead>
-                    <tbody id="tbodyIuran"></tbody>
-                  </table>
-                </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Tanggal</th>
+                      <th>Keterangan</th>
+                      <th>Kategori</th>
+                      <th>Jenis</th>
+                      <th>Nominal</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbodyKas"></tbody>
+                </table>
               </div>
             </div>
           </div>
@@ -643,8 +609,8 @@
             </div>
             <div class="form-group full">
               <div class="upload-header-row">
-                <label style="margin:0;">Foto Bukti *</label>
-                <span class="upload-required-pill">Wajib diisi</span>
+                <label style="margin:0;">Foto Bukti</label>
+                <span class="badge badge-neutral">Opsional</span>
               </div>
               <input type="file" id="laporanFotoKamera" accept="image/*" capture="environment" style="display:none;" />
               <input type="file" id="laporanFotoGaleri" accept="image/*" style="display:none;" />
@@ -681,9 +647,9 @@
   <div class="toast-container" id="toastContainer"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="js/supabase.js"></script>
+  <script src="js/supabase.js?v=20261229b"></script>
 
-  <script src="js/store.js"></script>
-  <script src="js/main.js"></script>
+  <script src="js/store.js?v=20261229b"></script>
+  <script src="js/main.js?v=20261229b"></script>
 </body>
 </html>

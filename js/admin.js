@@ -625,14 +625,150 @@ window.deletePengumuman = function (id) {
   });
 };
 
+function setupTimeSplit(jamId, menitId, errorId) {
+  const jamEl = document.getElementById(jamId);
+  const menitEl = document.getElementById(menitId);
+  const errEl = document.getElementById(errorId);
+
+  function setTimeError(msg) {
+    errEl.textContent = msg || '';
+    jamEl.classList.toggle('is-invalid', Boolean(msg));
+    menitEl.classList.toggle('is-invalid', Boolean(msg));
+  }
+
+  jamEl.addEventListener('input', () => {
+    const digits = jamEl.value.replace(/\D/g, '').slice(0, 2);
+    setTimeError('');
+
+    if (digits.length === 1) {
+      const d = Number(digits);
+      if (d >= 3 && d <= 9) {
+        jamEl.value = `0${d}`;
+        menitEl.focus();
+        menitEl.select();
+        return;
+      }
+      jamEl.value = digits;
+      return;
+    }
+
+    if (digits.length === 2) {
+      const num = Number(digits);
+      if (num > 23) {
+        jamEl.value = digits[0];
+        setTimeError('Jam harus antara 00 - 23.');
+        return;
+      }
+      jamEl.value = digits;
+      menitEl.focus();
+      menitEl.select();
+      return;
+    }
+
+    jamEl.value = '';
+  });
+
+  jamEl.addEventListener('blur', () => {
+    if (jamEl.value.length === 1) {
+      jamEl.value = `0${jamEl.value}`;
+    }
+  });
+
+  menitEl.addEventListener('input', () => {
+    const digits = menitEl.value.replace(/\D/g, '').slice(0, 2);
+    setTimeError('');
+
+    if (digits.length === 1) {
+      const d = Number(digits);
+      if (d >= 6 && d <= 9) {
+        menitEl.value = `0${d}`;
+        return;
+      }
+      menitEl.value = digits;
+      return;
+    }
+
+    if (digits.length === 2) {
+      const num = Number(digits);
+      if (num > 59) {
+        menitEl.value = digits[0];
+        setTimeError('Menit harus antara 00 - 59.');
+        return;
+      }
+      menitEl.value = digits;
+      return;
+    }
+
+    menitEl.value = '';
+  });
+
+  menitEl.addEventListener('blur', () => {
+    if (menitEl.value.length === 1) {
+      menitEl.value = `0${menitEl.value}`;
+    }
+  });
+}
+
+function validateTimeSplit(jamId, menitId, errorId) {
+  const jamEl = document.getElementById(jamId);
+  const menitEl = document.getElementById(menitId);
+  const errEl = document.getElementById(errorId);
+
+  const jStr = jamEl.value.trim();
+  const mStr = menitEl.value.trim();
+  if (!/^\d{1,2}$/.test(jStr) || !/^\d{1,2}$/.test(mStr)) {
+    errEl.textContent = 'Isi jam dan menit dengan angka yang valid.';
+    jamEl.classList.add('is-invalid');
+    menitEl.classList.add('is-invalid');
+    return null;
+  }
+
+  const j = Number(jStr);
+  const m = Number(mStr);
+  if (j < 0 || j > 23) {
+    errEl.textContent = 'Jam harus antara 00 - 23.';
+    jamEl.classList.add('is-invalid');
+    return null;
+  }
+  if (m < 0 || m > 59) {
+    errEl.textContent = 'Menit harus antara 00 - 59.';
+    menitEl.classList.add('is-invalid');
+    return null;
+  }
+
+  errEl.textContent = '';
+  jamEl.classList.remove('is-invalid');
+  menitEl.classList.remove('is-invalid');
+  const hh = String(j).padStart(2, '0');
+  const mm = String(m).padStart(2, '0');
+  jamEl.value = hh;
+  menitEl.value = mm;
+  return { hh, mm, totalMinutes: j * 60 + m };
+}
+
 window.editEvent = function (id) {
   const ev = (state.events || []).find((item) => item.id === id);
   if (!ev) return;
   document.getElementById('modalEventTitle').textContent = 'Edit Acara Terdekat';
   document.getElementById('eventId').value = ev.id;
   document.getElementById('eventNama').value = ev.nama;
-  document.getElementById('eventTanggal').value = ev.tanggal;
-  document.getElementById('eventWaktu').value = ev.waktu;
+  const baseDate = (ev.tanggal || getTodayLocalISO()).slice(0, 10);
+  document.getElementById('eventTanggalMulai').value = baseDate;
+  document.getElementById('eventTanggalSelesai').value = baseDate;
+  const timeMatches = String(ev.waktu || '').match(/(\d{1,2})[:.](\d{2})/g) || [];
+  const splitTime = (t) => {
+    if (!t) return ['', ''];
+    const [h, m] = t.split(/[:.]/);
+    return [String(h).padStart(2, '0'), String(m).padStart(2, '0')];
+  };
+  const [jm, mm] = splitTime(timeMatches[0]);
+  const [js, ms] = splitTime(timeMatches[1] || timeMatches[0]);
+  document.getElementById('eventJamMulai').value = jm;
+  document.getElementById('eventMenitMulai').value = mm;
+  document.getElementById('eventJamSelesai').value = js;
+  document.getElementById('eventMenitSelesai').value = ms;
+  document.getElementById('errorWaktuMulai').textContent = '';
+  document.getElementById('errorWaktuSelesai').textContent = '';
   document.getElementById('eventLokasi').value = ev.lokasi;
   document.getElementById('eventKeterangan').value = ev.keterangan;
   document.getElementById('eventLampiran').value = '';
@@ -961,6 +1097,9 @@ window.deleteAdmin = function (id) {
 
 /* --- INIT --- */
 document.addEventListener('DOMContentLoaded', async () => {
+  document.querySelectorAll('form').forEach((el) => el.setAttribute('autocomplete', 'off'));
+  document.querySelectorAll('input').forEach((el) => el.setAttribute('autocomplete', 'one-time-code'));
+
   if (typeof sb === 'undefined') {
     alert('Koneksi Supabase belum tersedia.');
     window.location.href = 'login.html';
@@ -1110,6 +1249,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
+  setupTimeSplit('eventJamMulai', 'eventMenitMulai', 'errorWaktuMulai');
+  setupTimeSplit('eventJamSelesai', 'eventMenitSelesai', 'errorWaktuSelesai');
+
   document.getElementById('btnTambahEvent').addEventListener('click', () => {
     document.getElementById('formEvent').reset();
     document.getElementById('eventId').value = '';
@@ -1118,7 +1260,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('eventLampiranInfo').textContent = '';
     document.getElementById('btnHapusEventLampiran').style.display = 'none';
     document.getElementById('modalEventTitle').textContent = 'Tambah Acara Terdekat';
-    document.getElementById('eventTanggal').value = getTodayLocalISO();
+    const today = getTodayLocalISO();
+    document.getElementById('eventTanggalMulai').value = today;
+    document.getElementById('eventTanggalSelesai').value = today;
+    document.getElementById('eventJamMulai').value = '';
+    document.getElementById('eventMenitMulai').value = '';
+    document.getElementById('eventJamSelesai').value = '';
+    document.getElementById('eventMenitSelesai').value = '';
+    document.getElementById('errorWaktuMulai').textContent = '';
+    document.getElementById('errorWaktuSelesai').textContent = '';
     openModal('modalEvent');
   });
 
@@ -1360,10 +1510,31 @@ document.addEventListener('DOMContentLoaded', async () => {
         lampiranNama = uploaded.nama;
       }
 
+      const tglMulai = document.getElementById('eventTanggalMulai').value;
+      const tglSelesai = document.getElementById('eventTanggalSelesai').value;
+      const mulai = validateTimeSplit('eventJamMulai', 'eventMenitMulai', 'errorWaktuMulai');
+      const selesai = validateTimeSplit('eventJamSelesai', 'eventMenitSelesai', 'errorWaktuSelesai');
+      if (!mulai || !selesai) return;
+
+      if (tglSelesai < tglMulai) {
+        document.getElementById('errorWaktuSelesai').textContent = 'Tanggal selesai tidak boleh sebelum tanggal mulai.';
+        return;
+      }
+      if (tglMulai === tglSelesai && selesai.totalMinutes <= mulai.totalMinutes) {
+        document.getElementById('errorWaktuSelesai').textContent = 'Waktu selesai harus lebih besar dari waktu mulai.';
+        return;
+      }
+
+      const wktMulai = `${mulai.hh}.${mulai.mm}`;
+      const wktSelesai = `${selesai.hh}.${selesai.mm}`;
+      const waktuFormatted = tglMulai === tglSelesai
+        ? `${wktMulai} - ${wktSelesai} WIB`
+        : `${wktMulai} - ${wktSelesai} WIB (s/d ${formatTanggal(tglSelesai)})`;
+
       const dbPayload = mapEventToDb({
         nama: document.getElementById('eventNama').value.trim(),
-        tanggal: document.getElementById('eventTanggal').value,
-        waktu: document.getElementById('eventWaktu').value.trim(),
+        tanggal: tglMulai,
+        waktu: waktuFormatted,
         lokasi: document.getElementById('eventLokasi').value.trim(),
         keterangan: document.getElementById('eventKeterangan').value.trim(),
         lampiran: lampiranUrl,
