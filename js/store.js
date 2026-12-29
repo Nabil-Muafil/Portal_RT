@@ -461,23 +461,43 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
   });
 }
 
+function isRunningAsPwa() {
+  return (
+    (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+    (typeof window !== 'undefined' && window.navigator && window.navigator.standalone === true)
+  );
+}
+
 let deferredInstallPrompt = null;
 
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   deferredInstallPrompt = e;
   const btn = document.getElementById('btnInstallPwa');
-  if (btn) btn.style.display = 'inline-flex';
+  if (btn && !isRunningAsPwa()) btn.style.display = 'inline-flex';
+});
+
+window.addEventListener('appinstalled', () => {
+  deferredInstallPrompt = null;
+  const btn = document.getElementById('btnInstallPwa');
+  if (btn) btn.style.display = 'none';
 });
 
 document.addEventListener('DOMContentLoaded', () => {
   const btnInstall = document.getElementById('btnInstallPwa');
   if (!btnInstall) return;
+  if (isRunningAsPwa()) {
+    btnInstall.style.display = 'none';
+    return;
+  }
   btnInstall.addEventListener('click', async () => {
     if (deferredInstallPrompt) {
       deferredInstallPrompt.prompt();
-      await deferredInstallPrompt.userChoice;
+      const choice = await deferredInstallPrompt.userChoice;
       deferredInstallPrompt = null;
+      if (choice && choice.outcome === 'accepted') {
+        btnInstall.style.display = 'none';
+      }
       return;
     }
     window.location.href = 'panduan.html';

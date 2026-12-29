@@ -1729,6 +1729,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
+  document.getElementById('quickReplyTanggapan').addEventListener('click', (e) => {
+    const btn = e.target.closest('.quick-reply-btn');
+    if (!btn) return;
+    const textarea = document.getElementById('tanggapanIsi');
+    textarea.value = btn.dataset.reply;
+    textarea.focus();
+  });
+
   document.getElementById('formTanggapanLaporan').addEventListener('submit', async (e) => {
     e.preventDefault();
     const id = Number(document.getElementById('tanggapanLaporanId').value);

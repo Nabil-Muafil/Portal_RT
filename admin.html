@@ -1203,6 +1203,16 @@
       <form id="formTanggapanLaporan">
         <div class="modal-body">
           <input type="hidden" id="tanggapanLaporanId" />
+          <div class="form-group" style="margin-bottom:0.85rem;">
+            <label>Pilih Balasan Cepat (Quick Reply)</label>
+            <div id="quickReplyTanggapan" style="display:flex; flex-wrap:wrap; gap:0.4rem;">
+              <button type="button" class="btn btn-outline btn-sm quick-reply-btn" data-reply="Mohon kirimkan bukti foto yang lebih jelas agar dapat kami tindak lanjuti.">Minta Bukti Foto</button>
+              <button type="button" class="btn btn-outline btn-sm quick-reply-btn" data-reply="Mohon informasikan lokasi detailnya (blok/nomor rumah/patokan terdekat).">Minta Lokasi Detail</button>
+              <button type="button" class="btn btn-outline btn-sm quick-reply-btn" data-reply="Terima kasih atas laporannya, segera kami tangani bersama pengurus RT.">Segera Kami Tangani</button>
+              <button type="button" class="btn btn-outline btn-sm quick-reply-btn" data-reply="Laporan sudah kami terima dan sedang kami diskusikan bersama pengurus RT.">Kami Diskusikan</button>
+              <button type="button" class="btn btn-outline btn-sm quick-reply-btn" data-reply="Laporan telah selesai ditindaklanjuti. Terima kasih atas partisipasi warga.">Selesai Ditindaklanjuti</button>
+            </div>
+          </div>
           <div class="form-group">
             <label for="tanggapanIsi">Tanggapan / Balasan Pengurus RT *</label>
             <textarea id="tanggapanIsi" class="textarea-control" rows="4" placeholder="Tulis tanggapan atau tindak lanjut untuk warga..." required></textarea>
