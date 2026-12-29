@@ -269,6 +269,9 @@ function renderWarga() {
           status: w.status,
           kk: w.kk,
           jumlah_anggota: state.warga.filter((a) => a.kk === w.kk).length,
+          anggota_info: state.warga
+            .filter((a) => a.kk === w.kk && a.hubungan !== 'Kepala Keluarga')
+            .map((a) => ({ nama: a.nama, hubungan: a.hubungan })),
         }))
     : (state.direktoriWarga || []);
 
@@ -281,15 +284,22 @@ function renderWarga() {
   const statusFilter = document.getElementById('filterStatusWarga').value;
   const genderFilter = document.getElementById('filterGenderWarga').value;
 
-  const filtered = sourceList.filter((w) => {
-    const matchQ = !q || [w.nama, w.alamat].some((v) => String(v || '').toLowerCase().includes(q));
-    const matchStatus = !statusFilter || w.status === statusFilter;
-    const matchGender = !genderFilter || w.gender === genderFilter;
-    return matchQ && matchStatus && matchGender;
-  });
+  const filtered = sourceList
+    .map((w) => {
+      const anggotaList = Array.isArray(w.anggota_info) ? w.anggota_info : [];
+      const matchedAnggota = q
+        ? anggotaList.filter((a) => String(a.nama || '').toLowerCase().includes(q))
+        : [];
+      const matchDirect = !q || [w.nama, w.alamat].some((v) => String(v || '').toLowerCase().includes(q));
+      const matchQ = matchDirect || matchedAnggota.length > 0;
+      const matchStatus = !statusFilter || w.status === statusFilter;
+      const matchGender = !genderFilter || w.gender === genderFilter;
+      return matchQ && matchStatus && matchGender ? { ...w, _matchedAnggota: matchedAnggota } : null;
+    })
+    .filter(Boolean);
 
   if (!filtered.length) {
-    tbody.innerHTML = '<tr><td colspan="6" class="empty-state">Tidak ada data kepala keluarga yang cocok.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="6" class="empty-state">Tidak ada data kepala keluarga atau anggota yang cocok.</td></tr>';
     return;
   }
 
@@ -298,9 +308,12 @@ function renderWarga() {
     const clickAttr = useFull && w.kk
       ? `style="cursor:pointer;" onclick="showAnggotaKeluarga('${escapeHtml(w.kk)}')" title="Klik untuk melihat anggota keluarga"`
       : `style="cursor:pointer;" onclick="showAnggotaKeluargaPublic(${Number(w.id)})" title="Klik untuk melihat anggota keluarga"`;
+    const matchedSub = w._matchedAnggota && w._matchedAnggota.length > 0
+      ? `<div style="font-size:0.78rem; font-weight:500; color:var(--primary); margin-top:0.18rem;">Cocok anggota: ${w._matchedAnggota.map((a) => `${escapeHtml(a.nama)} (${escapeHtml(a.hubungan || 'Anggota')})`).join(', ')}</div>`
+      : '';
     return `
       <tr ${clickAttr}>
-        <td style="font-weight:700;">${escapeHtml(w.nama)}</td>
+        <td><div style="font-weight:700;">${escapeHtml(w.nama)}</div>${matchedSub}</td>
         <td><code>${escapeHtml(kkVal ? maskLeadingDigits(kkVal) : '-')}</code></td>
         <td>${w.gender === 'Laki-laki' ? 'L' : 'P'}</td>
         <td>${escapeHtml(w.alamat)}</td>
