@@ -31,7 +31,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css" />
-  <link rel="stylesheet" href="css/style.css?v=15" />
+  <link rel="stylesheet" href="css/style.css?v=18" />
   <script>try{var t=localStorage.getItem('rt01_theme_v1')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 </head>
 <body>
@@ -127,9 +127,15 @@
         </button>
 
         <div class="nav-section-label">Bantuan &amp; Lainnya</div>
-        <button class="nav-item" data-page="faq">
+        <button class="nav-item" data-page="faq" id="navItemFaq">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
           <span>Panduan & FAQ</span>
+        </button>
+        <button class="nav-item nav-pemilu-closed" data-page="pemilu" id="navItemPemilu">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          <span>Pemilu RT</span>
+          <span class="nav-live-dot" id="navPemiluLiveDot" style="display:none;" title="Pemilu RT sedang berlangsung">LIVE</span>
+          <span class="nav-badge-soft" id="navPemiluBadge">Tutup</span>
         </button>
       </nav>
 
@@ -576,6 +582,17 @@
             </div>
           </div>
         </section>
+
+        <!-- 8D. PEMILU RT DIGITAL -->
+        <section class="page-section" id="page-pemilu">
+          <div id="pemiluPublicContainer">
+            <div class="card">
+              <div class="card-body">
+                <div class="empty-state">Memuat data Pemilu RT...</div>
+              </div>
+            </div>
+          </div>
+        </section>
         <!-- 9. DATA INVENTARIS -->
         <section class="page-section" id="page-inventaris">
           <div class="card">
@@ -1019,6 +1036,47 @@
     </div>
   </div>
 
+  <!-- MODAL DETAIL KANDIDAT PEMILU RT -->
+  <div class="modal-backdrop" id="modalDetailKandidat">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3 id="modalDetailKandidatTitle">Profil Kandidat</h3>
+        <button class="modal-close" data-close="modalDetailKandidat">&times;</button>
+      </div>
+      <div class="modal-body" id="modalDetailKandidatBody"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close="modalDetailKandidat">Tutup</button>
+        <button type="button" class="btn btn-primary" id="btnPilihDariDetail" style="display:none;">Pilih Kandidat Ini</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL KONFIRMASI & INPUT TOKEN VOTING -->
+  <div class="modal-backdrop" id="modalPilihKandidat">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Konfirmasi Pilihan Anda</h3>
+        <button class="modal-close" data-close="modalPilihKandidat">&times;</button>
+      </div>
+      <form id="formPilihKandidat">
+        <div class="modal-body">
+          <input type="hidden" id="pilihKandidatId" />
+          <div id="pilihKandidatSummary" style="padding:0.85rem; border-radius:var(--radius-sm); background:var(--surface-muted); border:1px solid var(--border); margin-bottom:0.9rem;"></div>
+          <div class="form-group">
+            <label for="inputTokenPemilu">Kode Token Pemilih *</label>
+            <input type="text" id="inputTokenPemilu" class="input-control" placeholder="Contoh: RT01-X7K9" autocomplete="off" style="text-transform:uppercase; font-family:ui-monospace,monospace; letter-spacing:0.06em;" required />
+            <div style="font-size:0.78rem; color:var(--text-muted); margin-top:0.35rem;">Masukkan kode unik yang dibagikan pengurus RT. Pilihan bersifat <strong>final, rahasia, dan tidak dapat diubah</strong>.</div>
+          </div>
+          <div id="pilihKandidatError" style="display:none; margin-top:0.65rem; font-size:0.84rem; color:#dc2626; font-weight:600;"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close="modalPilihKandidat">Batal</button>
+          <button type="submit" class="btn btn-primary" id="btnSubmitVotePemilu">Kirim Suara Final</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div class="toast-container" id="toastContainer"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
@@ -1028,7 +1086,7 @@
   <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
   <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/id.js"></script>
   <script src="js/theme.js"></script>
-  <script src="js/store.js?v=20261229s"></script>
-  <script src="js/main.js?v=20261229ac"></script>
+  <script src="js/store.js?v=20261230pemilu2"></script>
+  <script src="js/main.js?v=20261231pemilu7"></script>
 </body>
 </html>

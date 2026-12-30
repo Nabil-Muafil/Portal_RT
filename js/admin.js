@@ -14,6 +14,7 @@ const ADMIN_META = {
   pengurus: { title: 'Pengurus & Kontak Penting', subtitle: 'Kelola struktur pengurus RT 01 RW 06 dan nomor layanan darurat' },
   faq: { title: 'Kelola Panduan & FAQ', subtitle: 'Tambah, ubah, dan atur urutan pertanyaan yang tampil di Portal Warga' },
   polling: { title: 'Kelola Polling Warga', subtitle: 'Buat voting terbuka dan pantau hasil suara warga secara langsung' },
+  pemilu: { title: 'Kelola Pemilu RT', subtitle: 'Atur periode, kandidat, token pemilih, dan pantau partisipasi pemilihan RT' },
   admins: { title: 'Kelola Akun Admin', subtitle: 'Daftarkan admin baru dan kelola akses pengurus' },
 };
 
@@ -1060,6 +1061,7 @@ function renderAll() {
   renderKematian();
   renderFaq();
   renderPolling();
+  renderPemiluAdmin();
   renderPengurusDanKontak();
   renderAdmins();
 }
@@ -2205,8 +2207,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   document.getElementById('btnExportInventaris').addEventListener('click', () => {
+    const list = state.inventaris || [];
+    if (!list.length) {
+      alert('Data inventaris masih kosong, tidak ada yang bisa diekspor.');
+      return;
+    }
     const headers = ['Nama Barang', 'Jumlah (Unit)', 'Kondisi', 'Lokasi Penyimpanan', 'Keterangan'];
-    const rows = (state.inventaris || []).map((item) => [
+    const rows = list.map((item) => [
       item.nama,
       item.jumlah,
       item.kondisi,
@@ -2966,16 +2973,26 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   document.getElementById('btnExportWarga').addEventListener('click', () => {
+    const list = state.warga || [];
+    if (!list.length) {
+      alert('Data warga masih kosong, tidak ada yang bisa diekspor.');
+      return;
+    }
     const headers = ['Nama Lengkap', 'NIK', 'No. KK', 'Hubungan Keluarga', 'Jenis Kelamin', 'Status Tinggal', 'No. HP', 'Alamat'];
-    const rows = state.warga.map((w) => [w.nama, w.nik, w.kk, w.hubungan, w.gender, w.status, w.hp || '-', w.alamat]);
+    const rows = list.map((w) => [w.nama, w.nik, w.kk, w.hubungan, w.gender, w.status, w.hp || '-', w.alamat]);
     if (downloadExcel('data-warga-rt01-rw06-tunggorono.xlsx', 'Data Warga', headers, rows)) {
       showToast('File Excel (.xlsx) data warga berhasil diunduh.');
     }
   });
 
   document.getElementById('btnExportKas').addEventListener('click', () => {
+    const list = state.kas || [];
+    if (!list.length) {
+      alert('Data kas RT masih kosong, tidak ada yang bisa diekspor.');
+      return;
+    }
     const headers = ['Tanggal', 'Keterangan', 'Kategori', 'Jenis', 'Nominal (Rp)'];
-    const rows = [...state.kas]
+    const rows = [...list]
       .sort((a, b) => b.tanggal.localeCompare(a.tanggal) || Number(b.id) - Number(a.id))
       .map((k) => [k.tanggal, k.keterangan, k.kategori, k.jenis === 'Masuk' ? 'Pemasukan' : 'Pengeluaran', k.nominal]);
     if (downloadExcel('laporan-kas-rt01-rw06-tunggorono.xlsx', 'Buku Kas RT', headers, rows)) {
@@ -3183,6 +3200,7 @@ function setupAdminRealtimeUpdates() {
   if (typeof sb === 'undefined' || adminRealtimeChannel) return;
   initFaqAdminHandlers();
   initPollingAdminHandlers();
+  initPemiluAdminHandlers();
 
   let reloadTimer = null;
   const refreshSoon = () => {
@@ -3215,6 +3233,9 @@ function setupAdminRealtimeUpdates() {
     'faq',
     'polling',
     'polling_suara',
+    'pemilu_periode',
+    'pemilu_kandidat',
+    'pemilu_token',
   ];
 
   let channel = sb.channel('portal-rt-admin');
@@ -3229,5 +3250,758 @@ function setupAdminRealtimeUpdates() {
   adminRealtimeChannel = channel.subscribe();
   window.addEventListener('beforeunload', () => {
     if (adminRealtimeChannel) sb.removeChannel(adminRealtimeChannel);
+  });
+}
+
+/* =========================================================
+   KELOLA PEMILU RT DIGITAL (ADMIN)
+   ========================================================= */
+
+let pendingKandidatFotoFile = null;
+let adminPemiluHasilCache = null;
+let adminPemiluFormHydratedId = null;
+
+function toLocalDatetimeInputValue(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function parseIndoDateTimeToIso(str) {
+  const val = String(str || '').trim();
+  if (!val) return null;
+  const match = val.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2}))?$/);
+  if (match) {
+    const day = Number(match[1]);
+    const month = Number(match[2]) - 1;
+    const year = Number(match[3]);
+    const hour = match[4] !== undefined ? Number(match[4]) : 0;
+    const minute = match[5] !== undefined ? Number(match[5]) : 0;
+    const d = new Date(year, month, day, hour, minute, 0, 0);
+    if (
+      !Number.isNaN(d.getTime()) &&
+      d.getFullYear() === year &&
+      d.getMonth() === month &&
+      d.getDate() === day
+    ) {
+      return d.toISOString();
+    }
+    return null;
+  }
+  const fallback = new Date(val);
+  return Number.isNaN(fallback.getTime()) ? null : fallback.toISOString();
+}
+
+function getAdminPemiluPeriode() {
+  const list = state.pemiluPeriode || [];
+  if (!list.length) return null;
+  return list.find((p) => p.is_aktif !== false) || list[0];
+}
+
+function computeActivePemiluStatus(mulaiIso, selesaiIso) {
+  const now = Date.now();
+  const mulaiMs = mulaiIso ? new Date(mulaiIso).getTime() : NaN;
+  const selesaiMs = selesaiIso ? new Date(selesaiIso).getTime() : NaN;
+  if (!Number.isNaN(selesaiMs) && now > selesaiMs) return 'selesai';
+  if (!Number.isNaN(mulaiMs) && now >= mulaiMs) return 'berlangsung';
+  return 'sosialisasi';
+}
+
+function updatePemiluToggleUi(periode) {
+  const toggleEl = document.getElementById('pemiluToggleAktif');
+  const textEl = document.getElementById('pemiluToggleText');
+  const hintEl = document.getElementById('pemiluToggleHint');
+  if (!toggleEl || !textEl || !hintEl) return;
+
+  if (!periode || !periode.id) {
+    toggleEl.checked = false;
+    toggleEl.disabled = true;
+    textEl.textContent = 'Nonaktif';
+    hintEl.textContent = 'Simpan pengaturan pemilu terlebih dahulu untuk mengaktifkan.';
+    return;
+  }
+
+  const isAktif = periode.status !== 'nonaktif';
+  toggleEl.disabled = false;
+  toggleEl.checked = isAktif;
+  textEl.textContent = isAktif ? 'Aktif' : 'Nonaktif';
+  if (!isAktif) {
+    hintEl.textContent = 'Pengaturan sudah tersimpan. Geser toggle ke Aktif untuk membuka menu Pemilu RT.';
+  } else if (periode.status === 'berlangsung') {
+    hintEl.textContent = 'Pemilu aktif — tahap saat ini: Voting Berlangsung (LIVE).';
+  } else if (periode.status === 'selesai') {
+    hintEl.textContent = 'Pemilu aktif — tahap saat ini: Selesai (Menampilkan Hasil).';
+  } else {
+    hintEl.textContent = 'Pemilu aktif — tahap saat ini: Sosialisasi / Menuju Jadwal.';
+  }
+}
+
+function hydratePemiluPeriodeForm(periode, force = false) {
+  const idEl = document.getElementById('pemiluPeriodeId');
+  if (!idEl) return;
+  const pid = periode ? periode.id : null;
+  updatePemiluToggleUi(periode);
+  if (!force && adminPemiluFormHydratedId === pid && document.activeElement?.closest('#formPemiluPeriode')) {
+    return;
+  }
+  adminPemiluFormHydratedId = pid;
+
+  if (!periode) {
+    idEl.value = '';
+    document.getElementById('pemiluH24Info').textContent = 'Belum ada periode tersimpan. Isi form lalu klik Simpan Pengaturan Pemilu.';
+    return;
+  }
+
+  idEl.value = periode.id;
+  document.getElementById('pemiluJudul').value = periode.judul || '';
+  document.getElementById('pemiluMasaJabatan').value = periode.masa_jabatan || '';
+  document.getElementById('pemiluLokasi').value = periode.lokasi || '';
+  const mulaiEl = document.getElementById('pemiluMulaiAt');
+  const selesaiEl = document.getElementById('pemiluSelesaiAt');
+  mulaiEl.value = toLocalDatetimeInputValue(periode.mulai_at);
+  selesaiEl.value = toLocalDatetimeInputValue(periode.selesai_at);
+  if (mulaiEl._flatpickr && periode.mulai_at) mulaiEl._flatpickr.setDate(new Date(periode.mulai_at), false);
+  if (selesaiEl._flatpickr && periode.selesai_at) selesaiEl._flatpickr.setDate(new Date(periode.selesai_at), false);
+  document.getElementById('pemiluDeskripsi').value = periode.deskripsi || '';
+  document.getElementById('pemiluTampilLive').checked = Boolean(periode.tampil_hasil_live);
+  document.getElementById('pemiluAutoPengumuman').checked = periode.auto_pengumuman_h24 !== false;
+  document.getElementById('pemiluAutoEvent').checked = periode.auto_event_h24 !== false;
+
+  const h24Parts = [];
+  h24Parts.push(periode.h24_pengumuman_published ? 'Pengumuman H-24: Sudah terbit' : 'Pengumuman H-24: Menunggu');
+  h24Parts.push(periode.h24_event_published ? 'Acara H-24: Sudah terbit' : 'Acara H-24: Menunggu');
+  document.getElementById('pemiluH24Info').textContent = h24Parts.join(' • ');
+}
+
+function renderAdminPemiluKandidat(periode) {
+  const grid = document.getElementById('adminPemiluKandidatGrid');
+  if (!grid) return;
+
+  if (!periode) {
+    grid.innerHTML = '<div class="empty-state">Simpan periode pemilu terlebih dahulu sebelum menambah kandidat.</div>';
+    return;
+  }
+
+  const list = (state.pemiluKandidat || [])
+    .filter((k) => Number(k.periode_id) === Number(periode.id))
+    .sort((a, b) => Number(a.nomor_urut) - Number(b.nomor_urut));
+
+  if (!list.length) {
+    grid.innerHTML = '<div class="empty-state">Belum ada kandidat. Klik "+ Tambah Kandidat" untuk memulai.</div>';
+    return;
+  }
+
+  grid.innerHTML = list.map((k) => `
+    <div class="pemilu-card">
+      <div class="pemilu-card-photo">
+        <span class="pemilu-nomor-badge">${escapeHtml(String(k.nomor_urut))}</span>
+        ${k.foto_url
+          ? `<img src="${escapeHtml(k.foto_url)}" alt="${escapeHtml(k.nama_lengkap)}" />`
+          : `<div class="pemilu-card-placeholder">${escapeHtml((k.nama_lengkap || '?').slice(0, 2).toUpperCase())}</div>`}
+      </div>
+      <div class="pemilu-card-body">
+        <div class="pemilu-card-name">${escapeHtml(k.nama_lengkap)}</div>
+        <div class="pemilu-card-sub">${[k.nama_panggilan, k.usia ? `${k.usia} th` : '', k.alamat].filter(Boolean).map(escapeHtml).join(' • ') || '-'}</div>
+        ${k.tagline ? `<div class="pemilu-card-tagline">"${escapeHtml(k.tagline)}"</div>` : ''}
+        <div class="pemilu-card-actions">
+          <button type="button" class="btn btn-outline btn-sm" onclick="editKandidatPemilu(${k.id})">Edit</button>
+          <button type="button" class="btn btn-outline btn-sm" style="color:#dc2626;" onclick="hapusKandidatPemilu(${k.id})">Hapus</button>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function formatTokenLabelWarga(w) {
+  const nama = String(w?.nama || '').trim();
+  const alamat = String(w?.alamat || '').trim();
+  if (nama && alamat) return `${nama} - ${alamat}`;
+  return nama || alamat || '';
+}
+
+function splitTokenLabelWarga(label) {
+  const raw = String(label || '').trim();
+  if (!raw) return { nama: '-', alamat: '-' };
+  const sepIdx = raw.lastIndexOf(' - ');
+  if (sepIdx > 0) {
+    return {
+      nama: raw.slice(0, sepIdx).trim() || '-',
+      alamat: raw.slice(sepIdx + 3).trim() || '-',
+    };
+  }
+  return { nama: raw, alamat: '-' };
+}
+
+function renderAdminPemiluTokens(periode) {
+  const btnGenWarga = document.getElementById('btnGenerateTokenWarga');
+  if (btnGenWarga) {
+    const totalWarga = (state.warga || []).filter((w) => String(w?.nama || '').trim()).length;
+    btnGenWarga.textContent = `Generate dari Warga (${totalWarga})`;
+  }
+
+  const tbody = document.getElementById('tbodyPemiluToken');
+  if (!tbody) return;
+  if (!periode) {
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:var(--text-muted);">Simpan periode pemilu terlebih dahulu.</td></tr>';
+    return;
+  }
+
+  const q = (document.getElementById('searchTokenPemilu')?.value || '').trim().toLowerCase();
+  const statusFilter = document.getElementById('filterStatusToken')?.value || 'all';
+
+  let list = (state.pemiluToken || []).filter((t) => Number(t.periode_id) === Number(periode.id));
+  if (statusFilter === 'sudah') list = list.filter((t) => Boolean(t.sudah_memilih));
+  if (statusFilter === 'belum') list = list.filter((t) => !t.sudah_memilih);
+  if (q) {
+    list = list.filter((t) =>
+      String(t.kode_token || '').toLowerCase().includes(q) ||
+      String(t.label_pemilih || '').toLowerCase().includes(q)
+    );
+  }
+
+  if (!list.length) {
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:var(--text-muted);">Belum ada token sesuai filter.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = list.map((t) => `
+    <tr>
+      <td><span class="pemilu-token-code">${escapeHtml(t.kode_token)}</span></td>
+      <td>${escapeHtml(t.label_pemilih || '-')}</td>
+      <td><span class="badge ${t.sudah_memilih ? 'badge-green' : 'badge-gray'}">${t.sudah_memilih ? 'Sudah Memilih' : 'Belum Memilih'}</span></td>
+      <td>${t.dipilih_at ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(t.dipilih_at)) : '-'}</td>
+      <td>
+        ${t.sudah_memilih
+          ? '<span style="font-size:0.78rem; color:var(--text-muted);">Terkunci</span>'
+          : `<button type="button" class="btn btn-outline btn-sm" style="color:#dc2626;" onclick="hapusTokenPemilu(${t.id})">Hapus</button>`}
+      </td>
+    </tr>
+  `).join('');
+}
+
+async function fetchAndRenderAdminPemiluHasil(periode) {
+  const statsEl = document.getElementById('adminPemiluStats');
+  const listEl = document.getElementById('adminPemiluResultList');
+  if (!statsEl || !listEl) return;
+
+  if (!periode) {
+    statsEl.innerHTML = '';
+    listEl.innerHTML = '<div class="empty-state">Simpan periode pemilu terlebih dahulu.</div>';
+    return;
+  }
+
+  const res = await safeQuery(() => sb.rpc('get_hasil_pemilu', { p_periode_id: periode.id }), null);
+  if (!res || !res.ok) return;
+  adminPemiluHasilCache = res;
+
+  const totalDpt = Number(res.total_dpt || 0);
+  const sudah = Number(res.sudah_memilih || 0);
+  const belum = Math.max(0, totalDpt - sudah);
+  const pct = totalDpt > 0 ? Math.round((sudah / totalDpt) * 100) : 0;
+
+  statsEl.innerHTML = `
+    <div class="pemilu-admin-stat"><div class="pemilu-admin-stat-val">${totalDpt}</div><div class="pemilu-admin-stat-lbl">Total Token (DPT)</div></div>
+    <div class="pemilu-admin-stat"><div class="pemilu-admin-stat-val">${sudah}</div><div class="pemilu-admin-stat-lbl">Sudah Memilih</div></div>
+    <div class="pemilu-admin-stat"><div class="pemilu-admin-stat-val">${belum}</div><div class="pemilu-admin-stat-lbl">Belum Memilih</div></div>
+    <div class="pemilu-admin-stat"><div class="pemilu-admin-stat-val">${pct}%</div><div class="pemilu-admin-stat-lbl">Partisipasi</div></div>
+  `;
+
+  const kandidat = Array.isArray(res.kandidat) ? res.kandidat : [];
+  const totalSuara = kandidat.reduce((s, item) => s + Number(item.jumlah_suara || 0), 0);
+
+  if (!kandidat.length) {
+    listEl.innerHTML = '<div class="empty-state">Belum ada kandidat untuk dihitung.</div>';
+    return;
+  }
+
+  listEl.innerHTML = kandidat.map((k) => {
+    const jml = Number(k.jumlah_suara || 0);
+    const kPct = totalSuara > 0 ? Math.round((jml / totalSuara) * 100) : 0;
+    return `
+      <div class="pemilu-result-item">
+        <div class="pemilu-result-top">
+          <span>#${k.nomor_urut} ${escapeHtml(k.nama_lengkap)}</span>
+          <span>${jml} suara (${kPct}%)</span>
+        </div>
+        <div class="polling-bar-track">
+          <div class="polling-bar-fill" style="width:${kPct}%;"></div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderPemiluAdmin() {
+  const periode = getAdminPemiluPeriode();
+  const liveDot = document.getElementById('navAdminPemiluLiveDot');
+  if (liveDot) liveDot.style.display = periode?.status === 'berlangsung' ? 'inline-flex' : 'none';
+
+  const statusBadge = document.getElementById('adminPemiluStatusBadge');
+  if (statusBadge) {
+    const st = periode?.status || 'nonaktif';
+    const lblMap = { nonaktif: 'Nonaktif', sosialisasi: 'Sosialisasi', berlangsung: 'Berlangsung', selesai: 'Selesai' };
+    statusBadge.className = `pemilu-status-pill ${st}`;
+    statusBadge.textContent = lblMap[st] || 'Nonaktif';
+  }
+
+  hydratePemiluPeriodeForm(periode);
+  renderAdminPemiluKandidat(periode);
+  renderAdminPemiluTokens(periode);
+
+  if (currentPage === 'pemilu') {
+    fetchAndRenderAdminPemiluHasil(periode);
+  }
+}
+
+function generateRandomTokenCode(prefix) {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let rand = '';
+  for (let i = 0; i < 4; i++) {
+    rand += chars[Math.floor(Math.random() * chars.length)];
+  }
+  let rand2 = '';
+  for (let i = 0; i < 4; i++) {
+    rand2 += chars[Math.floor(Math.random() * chars.length)];
+  }
+  const cleanPrefix = String(prefix || 'RT01').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6) || 'RT01';
+  return `${cleanPrefix}-${rand}${rand2.slice(0, 2)}`;
+}
+
+window.editKandidatPemilu = function (id) {
+  const k = (state.pemiluKandidat || []).find((item) => Number(item.id) === Number(id));
+  if (!k) return;
+  pendingKandidatFotoFile = null;
+  document.getElementById('modalPemiluKandidatTitle').textContent = 'Edit Kandidat';
+  document.getElementById('kandidatId').value = k.id;
+  document.getElementById('kandidatFotoUrl').value = k.foto_url || '';
+  document.getElementById('kandidatNomorUrut').value = k.nomor_urut || 1;
+  document.getElementById('kandidatNamaLengkap').value = k.nama_lengkap || '';
+  document.getElementById('kandidatNamaPanggilan').value = k.nama_panggilan || '';
+  document.getElementById('kandidatUsia').value = k.usia || '';
+  document.getElementById('kandidatAlamat').value = k.alamat || '';
+  document.getElementById('kandidatPekerjaan').value = k.pekerjaan || '';
+  document.getElementById('kandidatLamaTinggal').value = k.lama_tinggal || '';
+  document.getElementById('kandidatTagline').value = k.tagline || '';
+  document.getElementById('kandidatPengalaman').value = k.pengalaman || '';
+  document.getElementById('kandidatVisi').value = k.visi || '';
+  document.getElementById('kandidatMisi').value = k.misi || '';
+  document.getElementById('kandidatProgram').value = k.program_kerja || '';
+  document.getElementById('kandidatVideoUrl').value = k.video_url || '';
+  document.getElementById('kandidatFotoFile').value = '';
+
+  const preview = document.getElementById('kandidatFotoPreview');
+  if (k.foto_url) {
+    preview.src = k.foto_url;
+    preview.style.display = 'block';
+  } else {
+    preview.src = '';
+    preview.style.display = 'none';
+  }
+  openModal('modalPemiluKandidat');
+};
+
+window.hapusKandidatPemilu = async function (id) {
+  if (!confirm('Hapus kandidat ini dari daftar pemilihan?')) return;
+  try {
+    const { error } = await sb.from('pemilu_kandidat').delete().eq('id', Number(id));
+    if (error) throw error;
+    await refreshAdminData();
+    showToast('Kandidat berhasil dihapus.');
+  } catch (err) {
+    alert('Gagal menghapus kandidat: ' + (err.message || 'Terjadi kesalahan.'));
+  }
+};
+
+window.hapusTokenPemilu = async function (id) {
+  try {
+    const { error } = await sb.from('pemilu_token').delete().eq('id', Number(id));
+    if (error) throw error;
+    await refreshAdminData();
+    showToast('Token berhasil dihapus.');
+  } catch (err) {
+    alert('Gagal menghapus token: ' + (err.message || 'Terjadi kesalahan.'));
+  }
+};
+
+let pemiluAdminHandlersInitialized = false;
+function initPemiluAdminHandlers() {
+  if (pemiluAdminHandlersInitialized) return;
+  pemiluAdminHandlersInitialized = true;
+
+  if (typeof window.flatpickr === 'function') {
+    ['pemiluMulaiAt', 'pemiluSelesaiAt'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el || el._flatpickr) return;
+      window.flatpickr(el, {
+        enableTime: true,
+        time_24hr: true,
+        dateFormat: 'd/m/Y H:i',
+        allowInput: true,
+        locale: 'id',
+      });
+    });
+  }
+
+  const toggleAktifEl = document.getElementById('pemiluToggleAktif');
+  if (toggleAktifEl) {
+    toggleAktifEl.addEventListener('change', async () => {
+      const periode = getAdminPemiluPeriode();
+      if (!periode || !periode.id) {
+        toggleAktifEl.checked = false;
+        alert('Simpan pengaturan pemilu terlebih dahulu sebelum mengaktifkan.');
+        return;
+      }
+      const nextStatus = toggleAktifEl.checked
+        ? computeActivePemiluStatus(periode.mulai_at, periode.selesai_at)
+        : 'nonaktif';
+      toggleAktifEl.disabled = true;
+      try {
+        const { error } = await sb
+          .from('pemilu_periode')
+          .update({ status: nextStatus, updated_at: new Date().toISOString() })
+          .eq('id', Number(periode.id));
+        if (error) throw error;
+        await refreshAdminData();
+        showToast(toggleAktifEl.checked ? 'Pemilu RT diaktifkan.' : 'Pemilu RT dinonaktifkan.');
+      } catch (err) {
+        toggleAktifEl.checked = !toggleAktifEl.checked;
+        alert('Gagal mengubah status pemilu: ' + (err.message || 'Terjadi kesalahan.'));
+      } finally {
+        toggleAktifEl.disabled = false;
+      }
+    });
+  }
+
+  const formPeriode = document.getElementById('formPemiluPeriode');
+  if (formPeriode) {
+    formPeriode.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const idVal = document.getElementById('pemiluPeriodeId').value;
+      const mulaiIso = parseIndoDateTimeToIso(document.getElementById('pemiluMulaiAt').value);
+      const selesaiIso = parseIndoDateTimeToIso(document.getElementById('pemiluSelesaiAt').value);
+      const isToggleOn = Boolean(document.getElementById('pemiluToggleAktif')?.checked);
+      const statusToSave = idVal
+        ? (isToggleOn ? computeActivePemiluStatus(mulaiIso, selesaiIso) : 'nonaktif')
+        : 'nonaktif';
+      const payload = {
+        judul: document.getElementById('pemiluJudul').value.trim(),
+        masa_jabatan: document.getElementById('pemiluMasaJabatan').value.trim(),
+        lokasi: document.getElementById('pemiluLokasi').value.trim(),
+        status: statusToSave,
+        mode_pemilih: 'warga',
+        mulai_at: mulaiIso,
+        selesai_at: selesaiIso,
+        deskripsi: document.getElementById('pemiluDeskripsi').value.trim(),
+        tampil_hasil_live: document.getElementById('pemiluTampilLive').checked,
+        auto_pengumuman_h24: document.getElementById('pemiluAutoPengumuman').checked,
+        auto_event_h24: document.getElementById('pemiluAutoEvent').checked,
+        is_aktif: true,
+        updated_at: new Date().toISOString(),
+      };
+      if (!payload.judul) return;
+
+      const btn = document.getElementById('btnSimpanPemiluPeriode');
+      btn.disabled = true;
+      btn.textContent = 'Menyimpan...';
+      try {
+        if (idVal) {
+          const { error } = await sb.from('pemilu_periode').update(payload).eq('id', Number(idVal));
+          if (error) throw error;
+        } else {
+          const { error } = await sb.from('pemilu_periode').insert(payload);
+          if (error) throw error;
+        }
+        adminPemiluFormHydratedId = null;
+        await refreshAdminData();
+        showToast('Pengaturan Pemilu RT berhasil disimpan.');
+      } catch (err) {
+        alert('Gagal menyimpan periode pemilu: ' + (err.message || 'Terjadi kesalahan.'));
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Simpan Pengaturan Pemilu';
+      }
+    });
+  }
+
+  document.getElementById('btnTriggerH24')?.addEventListener('click', async () => {
+    try {
+      const { data, error } = await sb.rpc('cek_dan_publish_pemilu_h24');
+      if (error) throw error;
+      await refreshAdminData();
+      showToast(`Cek H-24 selesai: ${data?.pengumuman_dibuat || 0} pengumuman, ${data?.event_dibuat || 0} acara dibuat.`);
+    } catch (err) {
+      alert('Gagal menjalankan cek H-24: ' + (err.message || 'Terjadi kesalahan.'));
+    }
+  });
+
+  document.getElementById('btnRefreshHasilPemilu')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.classList.add('is-spinning');
+    btn.disabled = true;
+    try {
+      await fetchAndRenderAdminPemiluHasil(getAdminPemiluPeriode());
+    } finally {
+      setTimeout(() => {
+        btn.classList.remove('is-spinning');
+        btn.disabled = false;
+      }, 300);
+    }
+  });
+
+  document.getElementById('btnTambahKandidat')?.addEventListener('click', () => {
+    const periode = getAdminPemiluPeriode();
+    if (!periode) {
+      alert('Simpan pengaturan periode pemilu terlebih dahulu.');
+      return;
+    }
+    pendingKandidatFotoFile = null;
+    document.getElementById('formPemiluKandidat').reset();
+    document.getElementById('kandidatId').value = '';
+    document.getElementById('kandidatFotoUrl').value = '';
+    const existing = (state.pemiluKandidat || []).filter((k) => Number(k.periode_id) === Number(periode.id));
+    document.getElementById('kandidatNomorUrut').value = existing.length + 1;
+    const preview = document.getElementById('kandidatFotoPreview');
+    preview.src = '';
+    preview.style.display = 'none';
+    document.getElementById('modalPemiluKandidatTitle').textContent = 'Tambah Kandidat';
+    openModal('modalPemiluKandidat');
+  });
+
+  document.getElementById('kandidatFotoFile')?.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    pendingKandidatFotoFile = file;
+    const preview = document.getElementById('kandidatFotoPreview');
+    preview.src = URL.createObjectURL(file);
+    preview.style.display = 'block';
+  });
+
+  document.getElementById('formPemiluKandidat')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const periode = getAdminPemiluPeriode();
+    if (!periode) return;
+
+    const btn = document.getElementById('btnSimpanKandidat');
+    btn.disabled = true;
+    btn.textContent = pendingKandidatFotoFile ? 'Mengunggah Foto...' : 'Menyimpan...';
+    try {
+      let fotoUrl = document.getElementById('kandidatFotoUrl').value || '';
+      if (pendingKandidatFotoFile) {
+        const uploaded = await uploadMedia('pemilu', pendingKandidatFotoFile);
+        fotoUrl = uploaded.url;
+      }
+
+      const idVal = document.getElementById('kandidatId').value;
+      const usiaVal = document.getElementById('kandidatUsia').value;
+      const payload = {
+        periode_id: periode.id,
+        nomor_urut: Number(document.getElementById('kandidatNomorUrut').value),
+        nama_lengkap: document.getElementById('kandidatNamaLengkap').value.trim(),
+        nama_panggilan: document.getElementById('kandidatNamaPanggilan').value.trim(),
+        foto_url: fotoUrl,
+        usia: usiaVal ? Number(usiaVal) : null,
+        alamat: document.getElementById('kandidatAlamat').value.trim(),
+        pekerjaan: document.getElementById('kandidatPekerjaan').value.trim(),
+        lama_tinggal: document.getElementById('kandidatLamaTinggal').value.trim(),
+        tagline: document.getElementById('kandidatTagline').value.trim(),
+        pengalaman: document.getElementById('kandidatPengalaman').value.trim(),
+        visi: document.getElementById('kandidatVisi').value.trim(),
+        misi: document.getElementById('kandidatMisi').value.trim(),
+        program_kerja: document.getElementById('kandidatProgram').value.trim(),
+        video_url: document.getElementById('kandidatVideoUrl').value.trim(),
+      };
+
+      if (idVal) {
+        const { error } = await sb.from('pemilu_kandidat').update(payload).eq('id', Number(idVal));
+        if (error) throw error;
+      } else {
+        const { error } = await sb.from('pemilu_kandidat').insert(payload);
+        if (error) throw error;
+      }
+
+      pendingKandidatFotoFile = null;
+      closeModal('modalPemiluKandidat');
+      await refreshAdminData();
+      showToast('Data kandidat berhasil disimpan.');
+    } catch (err) {
+      alert('Gagal menyimpan kandidat: ' + (err.message || 'Terjadi kesalahan.'));
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Simpan Kandidat';
+    }
+  });
+
+  document.getElementById('formGenerateToken')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const periode = getAdminPemiluPeriode();
+    if (!periode) {
+      alert('Simpan pengaturan periode pemilu terlebih dahulu.');
+      return;
+    }
+    const jumlah = Math.min(500, Math.max(1, Number(document.getElementById('tokenJumlah').value) || 1));
+    const prefix = document.getElementById('tokenPrefix').value.trim();
+    const existingSet = new Set(
+      (state.pemiluToken || [])
+        .filter((t) => Number(t.periode_id) === Number(periode.id))
+        .map((t) => String(t.kode_token).toUpperCase())
+    );
+
+    const rows = [];
+    let guard = 0;
+    while (rows.length < jumlah && guard < jumlah * 10) {
+      guard++;
+      const kode = generateRandomTokenCode(prefix);
+      if (existingSet.has(kode)) continue;
+      existingSet.add(kode);
+      rows.push({
+        periode_id: periode.id,
+        kode_token: kode,
+        label_pemilih: prefix || '',
+        sudah_memilih: false,
+      });
+    }
+
+    try {
+      const { error } = await sb.from('pemilu_token').insert(rows);
+      if (error) throw error;
+      await refreshAdminData();
+      showToast(`${rows.length} token pemilih berhasil dibuat.`);
+    } catch (err) {
+      alert('Gagal membuat token: ' + (err.message || 'Terjadi kesalahan.'));
+    }
+  });
+
+  document.getElementById('btnGenerateTokenWarga')?.addEventListener('click', async () => {
+    const periode = getAdminPemiluPeriode();
+    if (!periode) {
+      alert('Simpan pengaturan periode pemilu terlebih dahulu.');
+      return;
+    }
+
+    const wargaList = (state.warga || [])
+      .filter((w) => String(w?.nama || '').trim())
+      .slice()
+      .sort((a, b) => {
+        const cmpAlamat = String(a.alamat || '').localeCompare(String(b.alamat || ''), 'id');
+        if (cmpAlamat !== 0) return cmpAlamat;
+        return String(a.nama || '').localeCompare(String(b.nama || ''), 'id');
+      });
+
+    if (!wargaList.length) {
+      alert('Belum ada data warga terdaftar. Tambahkan data warga terlebih dahulu.');
+      return;
+    }
+
+    const prefix = (document.getElementById('tokenPrefix')?.value || '').trim();
+    const periodeTokens = (state.pemiluToken || []).filter((t) => Number(t.periode_id) === Number(periode.id));
+    const existingCodes = new Set(periodeTokens.map((t) => String(t.kode_token || '').toUpperCase()));
+    const existingLabels = new Set(periodeTokens.map((t) => String(t.label_pemilih || '').trim().toLowerCase()).filter(Boolean));
+
+    const rows = [];
+    let skipped = 0;
+
+    for (const w of wargaList) {
+      const label = formatTokenLabelWarga(w);
+      const labelKey = label.toLowerCase();
+      if (!label || existingLabels.has(labelKey)) {
+        skipped++;
+        continue;
+      }
+
+      let kode = '';
+      let guard = 0;
+      while (!kode && guard < 30) {
+        guard++;
+        const candidate = generateRandomTokenCode(prefix);
+        if (!existingCodes.has(candidate)) {
+          kode = candidate;
+          existingCodes.add(candidate);
+        }
+      }
+      if (!kode) continue;
+
+      existingLabels.add(labelKey);
+      rows.push({
+        periode_id: periode.id,
+        kode_token: kode,
+        label_pemilih: label,
+        sudah_memilih: false,
+      });
+    }
+
+    if (!rows.length) {
+      showToast(`Semua warga terdaftar (${wargaList.length}) sudah memiliki token.`);
+      return;
+    }
+
+    const btn = document.getElementById('btnGenerateTokenWarga');
+    const prevText = btn ? btn.textContent : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Membuat token...';
+    }
+
+    try {
+      const chunkSize = 100;
+      for (let i = 0; i < rows.length; i += chunkSize) {
+        const chunk = rows.slice(i, i + chunkSize);
+        const { error } = await sb.from('pemilu_token').insert(chunk);
+        if (error) throw error;
+      }
+      await refreshAdminData();
+      showToast(
+        skipped > 0
+          ? `${rows.length} token warga berhasil dibuat (${skipped} sudah ada).`
+          : `${rows.length} token untuk semua warga terdaftar berhasil dibuat.`
+      );
+    } catch (err) {
+      alert('Gagal membuat token dari data warga: ' + (err.message || 'Terjadi kesalahan.'));
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        const totalWarga = (state.warga || []).filter((w) => String(w?.nama || '').trim()).length;
+        btn.textContent = prevText.startsWith('Generate dari Warga')
+          ? `Generate dari Warga (${totalWarga})`
+          : prevText;
+      }
+    }
+  });
+
+  document.getElementById('searchTokenPemilu')?.addEventListener('input', () => renderAdminPemiluTokens(getAdminPemiluPeriode()));
+  document.getElementById('filterStatusToken')?.addEventListener('change', () => renderAdminPemiluTokens(getAdminPemiluPeriode()));
+
+  document.getElementById('btnExportTokenCsv')?.addEventListener('click', () => {
+    const periode = getAdminPemiluPeriode();
+    if (!periode) {
+      alert('Belum ada periode pemilu dan data token untuk diekspor.');
+      return;
+    }
+    const list = (state.pemiluToken || [])
+      .filter((t) => Number(t.periode_id) === Number(periode.id))
+      .slice()
+      .sort((a, b) => String(a.label_pemilih || '').localeCompare(String(b.label_pemilih || ''), 'id'));
+    if (!list.length) {
+      alert('Data token pemilih masih kosong, tidak ada yang bisa diekspor.');
+      return;
+    }
+    const headers = ['No', 'Nama Warga / Label', 'Alamat / Blok', 'Kode Token', 'Status', 'Waktu Memilih'];
+    const rows = list.map((t, idx) => {
+      const info = splitTokenLabelWarga(t.label_pemilih);
+      return [
+        idx + 1,
+        info.nama,
+        info.alamat,
+        t.kode_token,
+        t.sudah_memilih ? 'Sudah Memilih' : 'Belum Memilih',
+        t.dipilih_at
+          ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(t.dipilih_at))
+          : '-',
+      ];
+    });
+    if (downloadExcel(`token-pemilu-rt01-rw06-tunggorono.xlsx`, 'Token Pemilu RT', headers, rows)) {
+      showToast('File Excel (.xlsx) token pemilih berhasil diunduh.');
+    }
   });
 }

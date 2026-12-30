@@ -40,6 +40,9 @@ function getEmptyState() {
     faq: [],
     polling: [],
     pollingSuara: [],
+    pemiluPeriode: [],
+    pemiluKandidat: [],
+    pemiluToken: [],
     admins: [],
     statistikWarga: {
       total_warga: 0,
@@ -256,6 +259,9 @@ async function fetchPublicState() {
   const next = getEmptyState();
   if (typeof sb === 'undefined') return next;
 
+  // Trigger otomatis pengumuman & acara H-24 jam sebelum mulai pemilu
+  await safeQuery(() => sb.rpc('cek_dan_publish_pemilu_h24'), null);
+
   const [
     pengaturanRows,
     kasRows,
@@ -272,6 +278,8 @@ async function fetchPublicState() {
     faqRows,
     pollingRows,
     pollingSuaraRows,
+    pemiluPeriodeRows,
+    pemiluKandidatRows,
     statistikWargaRes,
     direktoriWargaRows,
   ] = await Promise.all([
@@ -290,6 +298,8 @@ async function fetchPublicState() {
     safeQuery(() => sb.from('faq').select('*').eq('aktif', true).order('urutan', { ascending: true }).order('id', { ascending: true }), []),
     safeQuery(() => sb.from('polling').select('*').order('created_at', { ascending: false }).order('id', { ascending: false }), []),
     safeQuery(() => sb.from('polling_suara').select('*').order('created_at', { ascending: true }).order('id', { ascending: true }), []),
+    safeQuery(() => sb.from('pemilu_periode').select('*').eq('is_aktif', true).order('id', { ascending: false }), []),
+    safeQuery(() => sb.from('pemilu_kandidat').select('*').order('nomor_urut', { ascending: true }), []),
     safeQuery(() => sb.rpc('get_statistik_warga'), null),
     safeQuery(() => sb.rpc('get_direktori_warga'), []),
   ]);
@@ -316,6 +326,8 @@ async function fetchPublicState() {
   next.faq = (faqRows || []).map(mapFaqFromDb);
   next.polling = pollingRows || [];
   next.pollingSuara = pollingSuaraRows || [];
+  next.pemiluPeriode = pemiluPeriodeRows || [];
+  next.pemiluKandidat = pemiluKandidatRows || [];
   if (statistikWargaRes && typeof statistikWargaRes === 'object') {
     next.statistikWarga = {
       total_warga: Number(statistikWargaRes.total_warga || 0),
@@ -335,6 +347,8 @@ async function fetchAdminState() {
   const next = getEmptyState();
   if (typeof sb === 'undefined') return next;
 
+  await safeQuery(() => sb.rpc('cek_dan_publish_pemilu_h24'), null);
+
   const [
     pengaturanRows,
     wargaRows,
@@ -353,6 +367,9 @@ async function fetchAdminState() {
     faqRows,
     pollingRows,
     pollingSuaraRows,
+    pemiluPeriodeRows,
+    pemiluKandidatRows,
+    pemiluTokenRows,
     adminRows,
     pendaftaranWargaRows,
   ] = await Promise.all([
@@ -373,6 +390,9 @@ async function fetchAdminState() {
     safeQuery(() => sb.from('faq').select('*').order('urutan', { ascending: true }).order('id', { ascending: true }), []),
     safeQuery(() => sb.from('polling').select('*').order('created_at', { ascending: false }).order('id', { ascending: false }), []),
     safeQuery(() => sb.from('polling_suara').select('*').order('created_at', { ascending: true }).order('id', { ascending: true }), []),
+    safeQuery(() => sb.from('pemilu_periode').select('*').order('id', { ascending: false }), []),
+    safeQuery(() => sb.from('pemilu_kandidat').select('*').order('nomor_urut', { ascending: true }), []),
+    safeQuery(() => sb.from('pemilu_token').select('*').order('id', { ascending: false }), []),
     safeQuery(() => sb.from('admin_profiles').select('*').order('id', { ascending: true }), []),
     safeQuery(() => sb.from('pendaftaran_warga').select('*').order('created_at', { ascending: false }).order('id', { ascending: false }), []),
   ]);
@@ -402,6 +422,9 @@ async function fetchAdminState() {
   next.faq = (faqRows || []).map(mapFaqFromDb);
   next.polling = pollingRows || [];
   next.pollingSuara = pollingSuaraRows || [];
+  next.pemiluPeriode = pemiluPeriodeRows || [];
+  next.pemiluKandidat = pemiluKandidatRows || [];
+  next.pemiluToken = pemiluTokenRows || [];
   next.admins = adminRows.map(mapAdminFromDb);
 
   return next;
@@ -1340,3 +1363,85 @@ function renderPetaBlok(houses, containerEl, onCardClick) {
     });
   });
 }
+
+/* =========================================================
+   CUSTOM APP ALERT MODAL (menggantikan alert bawaan browser)
+   ========================================================= */
+function ensureAppAlertModal() {
+  let backdrop = document.getElementById('modalAppAlert');
+  if (backdrop) return backdrop;
+
+  backdrop = document.createElement('div');
+  backdrop.id = 'modalAppAlert';
+  backdrop.className = 'app-alert-backdrop';
+  backdrop.setAttribute('role', 'alertdialog');
+  backdrop.setAttribute('aria-modal', 'true');
+  backdrop.setAttribute('aria-labelledby', 'appAlertTitle');
+  backdrop.setAttribute('aria-describedby', 'appAlertMessage');
+  backdrop.innerHTML = `
+    <div class="app-alert-card">
+      <div class="app-alert-icon" id="appAlertIcon">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+          <line x1="12" y1="9" x2="12" y2="13"/>
+          <line x1="12" y1="17" x2="12.01" y2="17"/>
+        </svg>
+      </div>
+      <h3 class="app-alert-title" id="appAlertTitle">Peringatan</h3>
+      <p class="app-alert-message" id="appAlertMessage"></p>
+      <div class="app-alert-actions">
+        <button type="button" class="btn btn-primary" id="appAlertOkBtn">Mengerti</button>
+      </div>
+    </div>
+  `;
+
+  const closeAlert = () => backdrop.classList.remove('open');
+  backdrop.addEventListener('click', (e) => {
+    if (e.target === backdrop) closeAlert();
+  });
+  backdrop.querySelector('#appAlertOkBtn').addEventListener('click', closeAlert);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && backdrop.classList.contains('open')) {
+      closeAlert();
+    }
+  });
+
+  document.body.appendChild(backdrop);
+  return backdrop;
+}
+
+function showAppAlertModal(message, customTitle) {
+  if (typeof document === 'undefined' || !document.body) return;
+  const text = String(message ?? '').trim() || 'Terjadi kesalahan.';
+  const lower = text.toLowerCase();
+  const isError = /gagal|error|tidak valid|tidak tersedia|tidak bisa/.test(lower);
+  const isWarning = /kosong|belum|wajib|minimal|simpan|pilih file|masukkan|isi |lebih akhir|sudah terdaftar/.test(lower);
+
+  const backdrop = ensureAppAlertModal();
+  const iconEl = backdrop.querySelector('#appAlertIcon');
+  const titleEl = backdrop.querySelector('#appAlertTitle');
+  const msgEl = backdrop.querySelector('#appAlertMessage');
+
+  iconEl.classList.remove('is-error', 'is-info');
+  if (isError) {
+    iconEl.classList.add('is-error');
+    iconEl.innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>`;
+    titleEl.textContent = customTitle || 'Terjadi Kesalahan';
+  } else if (isWarning) {
+    iconEl.innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`;
+    titleEl.textContent = customTitle || 'Peringatan';
+  } else {
+    iconEl.classList.add('is-info');
+    iconEl.innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>`;
+    titleEl.textContent = customTitle || 'Informasi';
+  }
+
+  msgEl.textContent = text;
+  backdrop.classList.add('open');
+  backdrop.querySelector('#appAlertOkBtn')?.focus();
+}
+
+window.showAppAlertModal = showAppAlertModal;
+window.alert = function (msg) {
+  showAppAlertModal(msg);
+};

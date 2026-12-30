@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css" />
-  <link rel="stylesheet" href="css/style.css?v=15" />
+  <link rel="stylesheet" href="css/style.css?v=18" />
   <script>try{var t=localStorage.getItem('rt01_theme_v1')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 </head>
 <body>
@@ -84,6 +84,11 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
           <span>Kelola Polling</span>
           <span class="nav-live-dot" id="navAdminPollingLiveDot" style="display:none;" title="Polling sedang berlangsung">LIVE</span>
+        </button>
+        <button class="nav-item" data-page="pemilu">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          <span>Kelola Pemilu RT</span>
+          <span class="nav-live-dot" id="navAdminPemiluLiveDot" style="display:none;" title="Pemilu RT sedang berlangsung">LIVE</span>
         </button>
 
         <div class="nav-section-label">Keuangan & Aset</div>
@@ -434,6 +439,172 @@
             </div>
             <div class="card-body">
               <div class="polling-list" id="listAdminPolling"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3F. KELOLA PEMILU RT DIGITAL -->
+        <section class="page-section" id="page-pemilu">
+          <div class="card" style="margin-bottom:1.15rem;">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Pengaturan Periode Pemilu RT</div>
+                <div class="card-subtitle">Atur jadwal, status buka/tutup, serta auto-upload pengumuman &amp; acara H-24 jam</div>
+              </div>
+              <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center;">
+                <span class="pemilu-status-pill nonaktif" id="adminPemiluStatusBadge">Nonaktif</span>
+                <button type="button" class="btn btn-outline btn-sm" id="btnTriggerH24">Cek Auto-Publish H-24</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <form id="formPemiluPeriode">
+                <input type="hidden" id="pemiluPeriodeId" />
+                <div class="form-grid">
+                  <div class="form-group full">
+                    <label for="pemiluJudul">Judul Pemilihan *</label>
+                    <input type="text" id="pemiluJudul" class="input-control" placeholder="Contoh: Pemilihan Ketua RT 01 RW 06 Periode 2027-2030" required />
+                  </div>
+                  <div class="form-group">
+                    <label for="pemiluMasaJabatan">Masa Jabatan</label>
+                    <input type="text" id="pemiluMasaJabatan" class="input-control" placeholder="Contoh: 2027 - 2030" />
+                  </div>
+                  <div class="form-group">
+                    <label for="pemiluLokasi">Lokasi / Media Voting</label>
+                    <input type="text" id="pemiluLokasi" class="input-control" placeholder="Balai RT 01 RW 06 / Online Portal RT" />
+                  </div>
+                  <div class="form-group full">
+                    <label>Status Pemilu</label>
+                    <div class="pemilu-toggle-wrap">
+                      <div>
+                        <div style="font-size:0.86rem; font-weight:600; color:var(--text);" id="pemiluToggleHint">Simpan pengaturan pemilu terlebih dahulu untuk mengaktifkan.</div>
+                        <div style="font-size:0.76rem; color:var(--text-muted); margin-top:0.15rem;">Saat aktif, menu pindah ke bawah Beranda dan tahap otomatis mengikuti jadwal.</div>
+                      </div>
+                      <label class="pemilu-toggle-switch" title="Aktifkan atau nonaktifkan Pemilu RT">
+                        <input type="checkbox" id="pemiluToggleAktif" disabled />
+                        <span class="pemilu-toggle-track"></span>
+                        <span class="pemilu-toggle-label" id="pemiluToggleText">Nonaktif</span>
+                      </label>
+                    </div>
+                  </div>
+                  <div class="form-group">
+                    <label for="pemiluMulaiAt">Jadwal Mulai Pencoblosan</label>
+                    <input type="text" id="pemiluMulaiAt" class="input-control" placeholder="dd/mm/yyyy HH:mm" inputmode="text" />
+                  </div>
+                  <div class="form-group">
+                    <label for="pemiluSelesaiAt">Jadwal Selesai Pencoblosan</label>
+                    <input type="text" id="pemiluSelesaiAt" class="input-control" placeholder="dd/mm/yyyy HH:mm" inputmode="text" />
+                  </div>
+                  <div class="form-group full">
+                    <label for="pemiluDeskripsi">Deskripsi / Ketentuan Umum</label>
+                    <textarea id="pemiluDeskripsi" class="textarea-control" rows="2" placeholder="Penjelasan singkat mekanisme atau syarat pemilih..."></textarea>
+                  </div>
+                  <div class="form-group full" style="display:flex; flex-direction:column; gap:0.55rem;">
+                    <label class="pemilu-switch-row">
+                      <input type="checkbox" id="pemiluTampilLive" />
+                      <span>Tampilkan hasil perolehan suara secara langsung ke warga saat voting berlangsung</span>
+                    </label>
+                    <label class="pemilu-switch-row">
+                      <input type="checkbox" id="pemiluAutoPengumuman" checked />
+                      <span>Auto-upload <strong>Pengumuman</strong> pengingat saat countdown H-24 jam</span>
+                    </label>
+                    <label class="pemilu-switch-row">
+                      <input type="checkbox" id="pemiluAutoEvent" checked />
+                      <span>Auto-upload <strong>Acara Terdekat</strong> saat countdown H-24 jam</span>
+                    </label>
+                  </div>
+                </div>
+                <div style="margin-top:0.9rem; display:flex; align-items:center; justify-content:space-between; gap:0.75rem; flex-wrap:wrap;">
+                  <div id="pemiluH24Info" style="font-size:0.8rem; color:var(--text-muted);">Belum ada periode tersimpan.</div>
+                  <button type="submit" class="btn btn-primary" id="btnSimpanPemiluPeriode">Simpan Pengaturan Pemilu</button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <!-- RINGKASAN PARTISIPASI & HASIL -->
+          <div class="card" style="margin-bottom:1.15rem;">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Pantauan Partisipasi &amp; Rekap Suara</div>
+                <div class="card-subtitle">Data suara bersifat rahasia — admin hanya melihat total suara per kandidat</div>
+              </div>
+              <button type="button" class="btn btn-outline btn-sm btn-icon-refresh" id="btnRefreshHasilPemilu" aria-label="Refresh hasil" title="Refresh hasil">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+              </button>
+            </div>
+            <div class="card-body">
+              <div class="pemilu-admin-stats" id="adminPemiluStats"></div>
+              <div class="pemilu-result-box" id="adminPemiluResultList">
+                <div class="empty-state">Simpan periode pemilu terlebih dahulu.</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- KELOLA KANDIDAT -->
+          <div class="card" style="margin-bottom:1.15rem;">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Daftar Kandidat Calon Ketua RT</div>
+                <div class="card-subtitle">Upload foto, biodata, visi, misi, dan program kerja unggulan</div>
+              </div>
+              <button type="button" class="btn btn-primary" id="btnTambahKandidat">+ Tambah Kandidat</button>
+            </div>
+            <div class="card-body">
+              <div class="pemilu-kandidat-grid" id="adminPemiluKandidatGrid">
+                <div class="empty-state">Belum ada kandidat.</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- KELOLA TOKEN PEMILIH (DPT) -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Token Pemilih (DPT)</div>
+                <div class="card-subtitle">Kode unik sekali pakai agar 1 pemilih hanya bisa memilih 1 kali</div>
+              </div>
+              <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                <button type="button" class="btn btn-primary btn-sm" id="btnGenerateTokenWarga">Generate dari Warga (0)</button>
+                <button type="button" class="btn btn-outline btn-sm" id="btnExportTokenCsv">Export Excel</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:0.8rem; line-height:1.45;">
+                Klik <strong>Generate dari Warga</strong> untuk membuat 1 token unik untuk setiap warga terdaftar (otomatis melewati warga yang sudah punya token). Form di bawah bisa dipakai untuk token tambahan/manual.
+              </div>
+              <form id="formGenerateToken" style="display:flex; gap:0.6rem; flex-wrap:wrap; align-items:end; margin-bottom:1rem;">
+                <div class="form-group" style="margin:0; min-width:130px;">
+                  <label for="tokenJumlah">Jumlah Token</label>
+                  <input type="number" id="tokenJumlah" class="input-control" min="1" max="500" value="10" required />
+                </div>
+                <div class="form-group" style="margin:0; flex:1; min-width:180px;">
+                  <label for="tokenPrefix">Prefix / Label Blok (Opsional)</label>
+                  <input type="text" id="tokenPrefix" class="input-control" placeholder="Contoh: RT01 atau Blok K" />
+                </div>
+                <button type="submit" class="btn btn-outline">Generate Manual</button>
+              </form>
+              <div class="toolbar" style="margin-bottom:0.75rem;">
+                <input type="text" id="searchTokenPemilu" class="input-control" placeholder="Cari kode token, nama warga, atau blok..." />
+                <select id="filterStatusToken" class="select-control" style="max-width:200px;">
+                  <option value="all">Semua Status</option>
+                  <option value="belum">Belum Memilih</option>
+                  <option value="sudah">Sudah Memilih</option>
+                </select>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Kode Token</th>
+                      <th>Nama Warga / Label</th>
+                      <th>Status</th>
+                      <th>Waktu Memilih</th>
+                      <th>Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbodyPemiluToken"></tbody>
+                </table>
+              </div>
             </div>
           </div>
         </section>
@@ -1626,6 +1797,85 @@
     </div>
   </div>
 
+  <!-- MODAL TAMBAH / EDIT KANDIDAT PEMILU RT -->
+  <div class="modal-backdrop" id="modalPemiluKandidat">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3 id="modalPemiluKandidatTitle">Tambah Kandidat</h3>
+        <button class="modal-close" data-close="modalPemiluKandidat">&times;</button>
+      </div>
+      <form id="formPemiluKandidat">
+        <div class="modal-body">
+          <input type="hidden" id="kandidatId" />
+          <input type="hidden" id="kandidatFotoUrl" />
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="kandidatNomorUrut">Nomor Urut *</label>
+              <input type="number" id="kandidatNomorUrut" class="input-control" min="1" required />
+            </div>
+            <div class="form-group">
+              <label for="kandidatNamaLengkap">Nama Lengkap *</label>
+              <input type="text" id="kandidatNamaLengkap" class="input-control" required />
+            </div>
+            <div class="form-group">
+              <label for="kandidatNamaPanggilan">Nama Panggilan</label>
+              <input type="text" id="kandidatNamaPanggilan" class="input-control" placeholder="Contoh: Pak Budi" />
+            </div>
+            <div class="form-group">
+              <label for="kandidatUsia">Usia (Tahun)</label>
+              <input type="number" id="kandidatUsia" class="input-control" min="17" max="120" />
+            </div>
+            <div class="form-group">
+              <label for="kandidatAlamat">Alamat / Blok</label>
+              <input type="text" id="kandidatAlamat" class="input-control" placeholder="Contoh: Blok K No. 12" />
+            </div>
+            <div class="form-group">
+              <label for="kandidatPekerjaan">Pekerjaan</label>
+              <input type="text" id="kandidatPekerjaan" class="input-control" placeholder="Contoh: Wiraswasta / Karyawan Swasta" />
+            </div>
+            <div class="form-group">
+              <label for="kandidatLamaTinggal">Lama Tinggal di RT</label>
+              <input type="text" id="kandidatLamaTinggal" class="input-control" placeholder="Contoh: 12 Tahun" />
+            </div>
+            <div class="form-group">
+              <label for="kandidatTagline">Tagline / Slogan (1 Kalimat)</label>
+              <input type="text" id="kandidatTagline" class="input-control" placeholder="Contoh: Rukun, Transparan, Guyub" />
+            </div>
+            <div class="form-group full">
+              <label for="kandidatFotoFile">Foto Kandidat (Upload ke portal-rt-media)</label>
+              <input type="file" id="kandidatFotoFile" class="input-control" accept="image/*" />
+              <img id="kandidatFotoPreview" class="pemilu-photo-preview" src="" alt="Preview Foto" style="display:none;" />
+            </div>
+            <div class="form-group full">
+              <label for="kandidatPengalaman">Pengalaman Organisasi / Pengurus</label>
+              <textarea id="kandidatPengalaman" class="textarea-control" rows="2" placeholder="Contoh: Sekretaris RT 2020-2023, Koordinator Ronda..."></textarea>
+            </div>
+            <div class="form-group full">
+              <label for="kandidatVisi">Visi *</label>
+              <textarea id="kandidatVisi" class="textarea-control" rows="2" required placeholder="Tuliskan visi calon Ketua RT..."></textarea>
+            </div>
+            <div class="form-group full">
+              <label for="kandidatMisi">Misi (1 poin per baris) *</label>
+              <textarea id="kandidatMisi" class="textarea-control" rows="4" required placeholder="Meningkatkan keamanan lingkungan&#10;Transparansi laporan kas setiap bulan&#10;..."></textarea>
+            </div>
+            <div class="form-group full">
+              <label for="kandidatProgram">Program Kerja Unggulan (Opsional, 1 poin per baris)</label>
+              <textarea id="kandidatProgram" class="textarea-control" rows="3" placeholder="Kerja bakti rutin bulanan&#10;Digitalisasi surat menyurat..."></textarea>
+            </div>
+            <div class="form-group full">
+              <label for="kandidatVideoUrl">Link Video Sapaan / Perkenalan (Opsional)</label>
+              <input type="url" id="kandidatVideoUrl" class="input-control" placeholder="https://youtube.com/..." />
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close="modalPemiluKandidat">Batal</button>
+          <button type="submit" class="btn btn-primary" id="btnSimpanKandidat">Simpan Kandidat</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div class="toast-container" id="toastContainer"></div>
 
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
@@ -1635,7 +1885,7 @@
   <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
   <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/id.js"></script>
   <script src="js/theme.js"></script>
-  <script src="js/store.js?v=20261229s"></script>
-  <script src="js/admin.js?v=20261229w"></script>
+  <script src="js/store.js?v=20261230pemilu2"></script>
+  <script src="js/admin.js?v=20261231pemilu9"></script>
 </body>
 </html>
