@@ -208,7 +208,10 @@ function renderDashboard() {
   const sortedEvents = [...(state.events || [])]
     .filter((ev) => !isEventArchived(ev))
     .sort((a, b) => a.tanggal.localeCompare(b.tanggal));
-  document.getElementById('dashboardEvents').innerHTML = sortedEvents.slice(0, 3).map((ev) => `
+  const displayedEvents = sortedEvents.slice(0, 3);
+  const eventsCountEl = document.getElementById('dashboardEventsCount');
+  if (eventsCountEl) eventsCountEl.textContent = displayedEvents.length;
+  document.getElementById('dashboardEvents').innerHTML = displayedEvents.map((ev) => `
     <div class="feed-item" style="flex-direction:row; align-items:center; justify-content:space-between; gap:0.75rem;">
       <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
         <span class="feed-item-title">${escapeHtml(ev.nama)}</span>

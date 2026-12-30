@@ -754,6 +754,7 @@ tbody tr:last-child td {
 .badge-info { background: var(--info-bg); color: var(--info); }
 .badge-neutral { background: #e2e8f0; color: #334155; }
 .badge-teal { background: var(--primary-soft); color: var(--primary); }
+.badge-dark { background: rgba(100, 116, 139, 0.25); color: #334155; font-size: 0.72rem; font-weight: 700; padding: 0.12rem 0.5rem; }
 
 .badge-live {
   display: inline-flex;
@@ -1928,6 +1929,11 @@ tbody tr:last-child td {
 [data-theme="dark"] .badge-neutral {
   background: #1e293b;
   color: #cbd5e1;
+}
+
+[data-theme="dark"] .badge-dark {
+  background: rgba(255, 255, 255, 0.15);
+  color: #fff;
 }
 
 [data-theme="dark"] .badge-live {
