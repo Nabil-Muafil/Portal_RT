@@ -54,6 +54,23 @@ function updateBadges() {
   }
   document.getElementById('badgeSurat').textContent = state.surat.filter((s) => s.status !== 'Selesai').length;
   document.getElementById('badgeLaporan').textContent = state.laporan.filter((l) => l.status !== 'Selesai').length;
+  const activePengumuman = (state.pengumuman || []).filter((p) => !isPengumumanArchived(p));
+  const badgePengumuman = document.getElementById('badgePengumuman');
+  if (badgePengumuman) {
+    badgePengumuman.textContent = activePengumuman.length;
+    badgePengumuman.style.display = activePengumuman.length > 0 ? 'inline-flex' : 'none';
+  }
+  const activeEvents = (state.events || []).filter((ev) => !isEventArchived(ev));
+  const badgeEvent = document.getElementById('badgeEvent');
+  if (badgeEvent) {
+    badgeEvent.textContent = activeEvents.length;
+    badgeEvent.style.display = activeEvents.length > 0 ? 'inline-flex' : 'none';
+  }
+  const eventLiveDot = document.getElementById('navAdminEventLiveDot');
+  if (eventLiveDot) {
+    const hasOngoingEvent = activeEvents.some((ev) => isEventOngoing(ev));
+    eventLiveDot.style.display = hasOngoingEvent ? 'inline-flex' : 'none';
+  }
 }
 
 function getGreetingText(date = new Date()) {
