@@ -1,14 +1,9 @@
 document.addEventListener('DOMContentLoaded', async () => {
-  // Cek sesi lokal maupun sesi aktif di Supabase
-  if (getSession()) {
-    window.location.href = 'admin.html';
-    return;
-  }
-
+  // Verifikasi sesi aktif di Supabase dulu agar tidak mental balik dari admin.html
   if (typeof sb !== 'undefined') {
     try {
-      const { data: sessionData } = await sb.auth.getSession();
-      if (sessionData?.session?.user) {
+      const { data: sessionData, error } = await sb.auth.getSession();
+      if (!error && sessionData?.session?.user) {
         const user = sessionData.session.user;
         setSession({
           id: user.id,
@@ -19,8 +14,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         window.location.href = 'admin.html';
         return;
       }
+      clearSession();
     } catch (err) {
       console.warn('Gagal memeriksa sesi Supabase:', err);
+      clearSession();
     }
   }
 

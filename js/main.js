@@ -1293,10 +1293,12 @@ async function refreshPublicData() {
   state = await fetchPublicState();
   const mySurat = getMySuratHistory();
   if (typeof sb !== 'undefined' && mySurat.length > 0) {
-    const nomors = mySurat.map((s) => s.nomor).filter(Boolean);
-    if (nomors.length > 0) {
+    const items = mySurat
+      .filter((s) => s.nomor && s.nik)
+      .map((s) => ({ nomor: s.nomor, nik: s.nik }));
+    if (items.length > 0) {
       const remoteRows = await safeQuery(
-        () => sb.from('surat').select('id, nomor, nik, status').in('nomor', nomors),
+        () => sb.rpc('cek_status_surat', { p_items: items }),
         []
       );
       syncMySuratHistoryFromRows(remoteRows);
@@ -2186,7 +2188,7 @@ function getActivePemiluPeriode() {
   const list = state.pemiluPeriode || [];
   if (!list.length) return null;
   const openOne = list.find((p) => p.is_aktif !== false && p.status !== 'nonaktif');
-  return openOne || list.find((p) => p.is_aktif !== false) || list[0];
+  return openOne || list.find((p) => p.is_aktif !== false) || null;
 }
 
 function getPemiluInitials(nama) {
@@ -2218,7 +2220,7 @@ function getPemiluStatusLabel(status) {
 }
 
 function getPemiluEffectiveStatus(periode) {
-  if (!periode || periode.status === 'nonaktif') return 'nonaktif';
+  if (!periode || periode.is_aktif === false || periode.status === 'nonaktif') return 'nonaktif';
   const now = Date.now();
   if (periode.status === 'selesai') return 'selesai';
   const selesaiMs = periode.selesai_at ? new Date(periode.selesai_at).getTime() : NaN;
@@ -2403,6 +2405,197 @@ function buildPemiluHasilHtml(hasil) {
 
 let lastPemiluSignature = '';
 
+const pemiluPublicArsipHasilMap = {};
+let pemiluPublicArsipFetching = false;
+
+function getPublicArsipPemiluList() {
+  const list = Array.isArray(state.pemiluPeriode) ? state.pemiluPeriode : [];
+  const now = Date.now();
+  return list
+    .filter((p) => {
+      if (!p) return false;
+      if (p.status === 'selesai') return true;
+      if (p.status !== 'nonaktif' && p.selesai_at) {
+        const selesaiMs = new Date(p.selesai_at).getTime();
+        if (!Number.isNaN(selesaiMs) && now > selesaiMs) return true;
+      }
+      return false;
+    })
+    .sort((a, b) => {
+      const aTime = new Date(a.selesai_at || a.updated_at || a.created_at || 0).getTime() || Number(a.id || 0);
+      const bTime = new Date(b.selesai_at || b.updated_at || b.created_at || 0).getTime() || Number(b.id || 0);
+      return bTime - aTime;
+    });
+}
+
+function buildPublicPemiluArsipItemHtml(p, hasil) {
+  const periodeText = String(p.masa_jabatan || '').trim();
+  const judulArsip = periodeText
+    ? `Pemilihan Ketua RT 01 Periode ${periodeText}`
+    : (p.judul || 'Pemilihan Ketua RT 01');
+  const kandidatMetaList = (state.pemiluKandidat || [])
+    .filter((k) => Number(k.periode_id) === Number(p.id));
+
+  const totalDpt = Number(hasil?.total_dpt || 0);
+  const sudah = Number(hasil?.sudah_memilih || 0);
+  const belum = Math.max(0, totalDpt - sudah);
+  const partisipasi = totalDpt > 0 ? Math.round((sudah / totalDpt) * 100) : 0;
+
+  const rawKandidat = Array.isArray(hasil?.kandidat) ? hasil.kandidat : [];
+  const sortedKandidat = rawKandidat
+    .slice()
+    .sort((a, b) => Number(b.jumlah_suara || 0) - Number(a.jumlah_suara || 0));
+  const totalSuara = sortedKandidat.reduce((sum, item) => sum + Number(item.jumlah_suara || 0), 0);
+
+  let detailHtml = '';
+  if (!hasil) {
+    detailHtml = '<div style="font-size:0.84rem; color:var(--text-muted); padding:0.5rem 0;">Memuat ringkasan hasil pemilihan...</div>';
+  } else if (!hasil.ok || !hasil.boleh_lihat_hasil) {
+    detailHtml = '<div style="font-size:0.84rem; color:var(--text-muted); padding:0.5rem 0;">Hasil akhir untuk periode ini belum dipublikasikan.</div>';
+  } else {
+    const statsHtml = `
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(110px, 1fr)); gap:0.55rem; margin:0.75rem 0 0.85rem;">
+        <div style="padding:0.55rem 0.65rem; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--surface-muted);">
+          <div style="font-size:0.72rem; color:var(--text-muted);">Total DPT</div>
+          <div style="font-size:1rem; font-weight:800; color:var(--text);">${totalDpt}</div>
+        </div>
+        <div style="padding:0.55rem 0.65rem; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--surface-muted);">
+          <div style="font-size:0.72rem; color:var(--text-muted);">Sudah Memilih</div>
+          <div style="font-size:1rem; font-weight:800; color:var(--primary);">${sudah}</div>
+        </div>
+        <div style="padding:0.55rem 0.65rem; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--surface-muted);">
+          <div style="font-size:0.72rem; color:var(--text-muted);">Belum Memilih</div>
+          <div style="font-size:1rem; font-weight:800; color:var(--text);">${belum}</div>
+        </div>
+        <div style="padding:0.55rem 0.65rem; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--surface-muted);">
+          <div style="font-size:0.72rem; color:var(--text-muted);">Partisipasi</div>
+          <div style="font-size:1rem; font-weight:800; color:var(--text);">${partisipasi}%</div>
+        </div>
+      </div>
+    `;
+
+    const rowsHtml = sortedKandidat.length
+      ? sortedKandidat.map((k, idx) => {
+          const jml = Number(k.jumlah_suara || 0);
+          const pct = totalSuara > 0 ? Math.round((jml / totalSuara) * 100) : 0;
+          const meta = kandidatMetaList.find(
+            (item) => Number(item.id) === Number(k.id) || Number(item.nomor_urut) === Number(k.nomor_urut)
+          );
+          const isWinner = idx === 0 && jml > 0;
+          return `
+            <div class="pemilu-result-item" style="padding:0.65rem 0.75rem; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--surface);">
+              <div style="display:flex; align-items:center; gap:0.65rem; margin-bottom:0.45rem;">
+                ${meta?.foto_url
+                  ? `<img src="${escapeHtml(meta.foto_url)}" alt="${escapeHtml(k.nama_lengkap)}" style="width:40px; height:40px; border-radius:9px; object-fit:cover; object-position:top center; flex-shrink:0; border:1px solid var(--border);" />`
+                  : `<div style="width:40px; height:40px; border-radius:9px; background:var(--surface-muted); color:var(--text-muted); font-weight:800; font-size:0.82rem; display:flex; align-items:center; justify-content:center; flex-shrink:0; border:1px solid var(--border);">${escapeHtml(getPemiluInitials(k.nama_lengkap))}</div>`}
+                <div style="flex:1; min-width:0;">
+                  <div style="display:flex; align-items:center; gap:0.4rem; flex-wrap:wrap;">
+                    <strong style="font-size:0.9rem; color:var(--text);">#${escapeHtml(String(k.nomor_urut))} ${escapeHtml(k.nama_lengkap)}</strong>
+                    ${isWinner ? '<span class="badge badge-green">Suara Terbanyak</span>' : ''}
+                  </div>
+                  <div style="font-size:0.78rem; color:var(--text-muted); margin-top:0.08rem;">${jml} suara (${pct}%)</div>
+                </div>
+              </div>
+              <div class="polling-bar-track">
+                <div class="polling-bar-fill" style="width:${pct}%;"></div>
+              </div>
+            </div>
+          `;
+        }).join('')
+      : '<div style="font-size:0.84rem; color:var(--text-muted);">Belum ada data kandidat pada arsip periode ini.</div>';
+
+    detailHtml = `${statsHtml}<div class="pemilu-result-box" style="display:flex; flex-direction:column; gap:0.55rem;">${rowsHtml}</div>`;
+  }
+
+  return `
+    <div style="border:1px solid var(--border); border-radius:var(--radius-sm); padding:0.95rem 1rem; background:var(--surface);">
+      <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:0.75rem; flex-wrap:wrap;">
+        <div>
+          <div style="font-size:0.98rem; font-weight:800; color:var(--text);">${escapeHtml(judulArsip)}</div>
+          <div style="font-size:0.78rem; color:var(--text-muted); margin-top:0.2rem;">
+            ${formatPemiluDateTime(p.mulai_at)} – ${formatPemiluDateTime(p.selesai_at)} • ${escapeHtml(p.lokasi || 'Portal RT')}
+          </div>
+        </div>
+        <span class="pemilu-status-pill selesai">Selesai</span>
+      </div>
+      ${detailHtml}
+    </div>
+  `;
+}
+
+function renderPublicPemiluArsipSkeleton() {
+  const wrap = document.getElementById('pemiluPublicArsipWrap');
+  if (!wrap) return;
+  const arsipList = getPublicArsipPemiluList();
+  if (!arsipList.length) {
+    if (wrap.innerHTML !== '') wrap.innerHTML = '';
+    wrap.dataset.arsipSig = '';
+    return;
+  }
+  const nextSig = JSON.stringify(
+    arsipList.map((p) => [
+      p.id,
+      p.updated_at,
+      p.status,
+      p.judul,
+      p.masa_jabatan,
+      p.mulai_at,
+      p.selesai_at,
+      p.lokasi,
+      pemiluPublicArsipHasilMap[p.id] || null,
+    ])
+  );
+  if (wrap.dataset.arsipSig === nextSig && wrap.children.length > 0) {
+    return;
+  }
+  wrap.dataset.arsipSig = nextSig;
+  const itemsHtml = arsipList
+    .map((p) => buildPublicPemiluArsipItemHtml(p, pemiluPublicArsipHasilMap[p.id] || null))
+    .join('');
+  wrap.innerHTML = `
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Arsip Pemilihan Ketua RT</div>
+          <div class="card-subtitle">Riwayat hasil pemilihan ketua RT yang telah selesai dilaksanakan.</div>
+        </div>
+      </div>
+      <div class="card-body" style="display:flex; flex-direction:column; gap:0.95rem;">
+        ${itemsHtml}
+      </div>
+    </div>
+  `;
+}
+
+async function fetchAndRenderPublicPemiluArsip() {
+  const wrap = document.getElementById('pemiluPublicArsipWrap');
+  if (!wrap || typeof sb === 'undefined') return;
+  const arsipList = getPublicArsipPemiluList();
+  if (!arsipList.length) {
+    if (wrap.innerHTML !== '') wrap.innerHTML = '';
+    wrap.dataset.arsipSig = '';
+    return;
+  }
+  if (pemiluPublicArsipFetching) return;
+  const missing = arsipList.filter((p) => !Object.prototype.hasOwnProperty.call(pemiluPublicArsipHasilMap, p.id));
+  if (!missing.length) {
+    if (wrap.children.length === 0) renderPublicPemiluArsipSkeleton();
+    return;
+  }
+  pemiluPublicArsipFetching = true;
+  try {
+    await Promise.all(
+      missing.map(async (p) => {
+        const res = await safeQuery(() => sb.rpc('get_hasil_pemilu', { p_periode_id: p.id }), null);
+        pemiluPublicArsipHasilMap[p.id] = res || { ok: false, boleh_lihat_hasil: false };
+      })
+    );
+  } finally {
+    pemiluPublicArsipFetching = false;
+  }
+  renderPublicPemiluArsipSkeleton();
+}
+
 const PEMILU_VOTER_SESSION_KEY = 'rt01_pemilu_voter_session_v1';
 
 function getPemiluVoterSession(periodeId) {
@@ -2453,7 +2646,10 @@ window.togglePemiluLoginPass = function () {
   if (!inp) return;
   const show = inp.type === 'password';
   inp.type = show ? 'text' : 'password';
-  if (btn) btn.textContent = show ? 'Sembunyikan' : 'Tampilkan';
+  if (btn) {
+    btn.setAttribute('aria-label', show ? 'Sembunyikan kode token' : 'Lihat kode token');
+    btn.style.color = show ? 'var(--primary)' : '';
+  }
 };
 
 async function handlePemiluLoginSubmit(e) {
@@ -2578,6 +2774,9 @@ function renderPemilu(forceRerender = false) {
   });
 
   if (!forceRerender && signature === lastPemiluSignature) {
+    if ((!periode || effectiveStatus === 'nonaktif') && currentPage === 'pemilu') {
+      fetchAndRenderPublicPemiluArsip();
+    }
     return;
   }
   lastPemiluSignature = signature;
@@ -2597,12 +2796,17 @@ function renderPemilu(forceRerender = false) {
           <div style="font-size:clamp(2rem, 6vw, 3.2rem); font-weight:900; letter-spacing:0.12em; color:var(--primary); margin-top:0.85rem; line-height:1.1;">COMING SOON</div>
         </div>
       </div>
+      <div id="pemiluPublicArsipWrap" style="margin-top:1.15rem;"></div>
     `;
+    renderPublicPemiluArsipSkeleton();
+    if (currentPage === 'pemilu') {
+      fetchAndRenderPublicPemiluArsip();
+    }
     return;
   }
 
   const isVotingOpen = effectiveStatus === 'berlangsung';
-  const needLoginGate = isVotingOpen && !voterSession;
+  const needLoginGate = (effectiveStatus === 'sosialisasi' || effectiveStatus === 'berlangsung') && !voterSession;
   const statusLabel = getPemiluStatusLabel(effectiveStatus);
   const hasilHtml = buildPemiluHasilHtml(pemiluPublicHasilCache);
 
@@ -2628,33 +2832,41 @@ function renderPemilu(forceRerender = false) {
 
   if (needLoginGate) {
     container.innerHTML = `
-      ${heroHtml}
-      <div class="card" style="max-width:460px; margin:0 auto;">
-        <div class="card-header">
-          <div>
-            <div class="card-title">Masuk Bilik Pemilihan</div>
-            <div class="card-subtitle">Masukkan kode token dari pengurus RT pada kolom Username dan Password</div>
+      <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; padding:1.25rem 0.5rem 2rem;">
+        <div class="login-card" style="width:100%; max-width:440px;">
+          <div class="login-header">
+            <div class="brand-logo">RT</div>
+            <h1>Login Pemilu RT</h1>
+            <p>${escapeHtml(periode.judul || 'RT 01 RW 06 • Kelurahan Tunggorono')}</p>
+            <div style="margin-top:0.55rem;">
+              <span class="pemilu-status-pill ${escapeHtml(effectiveStatus)}" style="background:rgba(255,255,255,0.2); color:#fff;">${escapeHtml(statusLabel)}</span>
+            </div>
           </div>
-        </div>
-        <div class="card-body">
-          <form id="formLoginPemilu">
-            <div class="form-group">
-              <label for="inputLoginPemiluUser">Username (Kode Token)</label>
-              <input type="text" id="inputLoginPemiluUser" class="input-control" placeholder="Contoh: RT01-X7K9AB" autocomplete="off" style="text-transform:uppercase; font-family:ui-monospace,monospace; letter-spacing:0.06em;" required />
-            </div>
-            <div class="form-group" style="margin-top:0.8rem;">
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem;">
-                <label for="inputLoginPemiluPass" style="margin:0;">Password (Kode Token)</label>
-                <button type="button" id="btnTogglePemiluPass" onclick="togglePemiluLoginPass()" style="background:none; border:none; padding:0; font-size:0.78rem; color:var(--primary); font-weight:600; cursor:pointer;">Tampilkan</button>
+          <div class="login-body">
+            <div id="pemiluCountdownWrap" style="margin-bottom:0.85rem;"></div>
+            <div class="login-error" id="pemiluLoginError" style="display:none;"></div>
+            <form id="formLoginPemilu" style="display:flex; flex-direction:column; gap:1rem;">
+              <div class="form-group">
+                <label for="inputLoginPemiluUser">Username (Kode Token)</label>
+                <input type="text" id="inputLoginPemiluUser" class="input-control" placeholder="Masukkan kode token" autocomplete="off" style="text-transform:uppercase; font-family:ui-monospace,monospace; letter-spacing:0.06em;" required />
               </div>
-              <input type="password" id="inputLoginPemiluPass" class="input-control" placeholder="Sama dengan kode token" autocomplete="off" style="margin-top:0.3rem; text-transform:uppercase; font-family:ui-monospace,monospace; letter-spacing:0.06em;" required />
+              <div class="form-group">
+                <label for="inputLoginPemiluPass">Password (Kode Token)</label>
+                <div class="password-wrapper">
+                  <input type="password" id="inputLoginPemiluPass" class="input-control" placeholder="Masukkan kode token yang sama" autocomplete="off" style="text-transform:uppercase; font-family:ui-monospace,monospace; letter-spacing:0.06em;" required />
+                  <button type="button" class="password-toggle" id="btnTogglePemiluPass" onclick="togglePemiluLoginPass()" aria-label="Lihat kode token">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                  </button>
+                </div>
+              </div>
+              <button type="submit" id="btnSubmitLoginPemilu" class="btn btn-primary" style="width:100%; padding:0.72rem 1rem; margin-top:0.2rem;">
+                Masuk ke Halaman Pemilihan
+              </button>
+            </form>
+            <div class="login-note">
+              <strong>Info Akses:</strong> Gunakan kode token unik dari pengurus RT sebagai <strong>Username</strong> dan <strong>Password</strong>. Setelah masuk, Anda dapat melihat profil kandidat${isVotingOpen ? ' dan memberikan suara (1 token = 1 suara)' : ''}.
             </div>
-            <div style="font-size:0.78rem; color:var(--text-muted); margin-top:0.55rem; line-height:1.45;">
-              Username dan Password diisi sama persis dengan kode token unik Anda. Setiap token hanya bisa digunakan <strong>1 kali</strong>.
-            </div>
-            <div id="pemiluLoginError" style="display:none; margin-top:0.65rem; font-size:0.84rem; color:#dc2626; font-weight:600;"></div>
-            <button type="submit" id="btnSubmitLoginPemilu" class="btn btn-primary" style="width:100%; margin-top:1rem;">Masuk ke Bilik Pemilihan</button>
-          </form>
+          </div>
         </div>
       </div>
     `;
@@ -2672,7 +2884,109 @@ function renderPemilu(forceRerender = false) {
     return;
   }
 
-  const voterBannerHtml = (isVotingOpen && voterSession)
+  if (effectiveStatus === 'selesai') {
+    const hasil = pemiluPublicHasilCache;
+    const periodeText = String(periode.masa_jabatan || '').trim();
+    const judulHasil = periodeText
+      ? `Hasil Pemilihan Ketua RT 01 Periode ${periodeText}`
+      : `Hasil ${periode.judul || 'Pemilihan Ketua RT 01'}`;
+
+    const totalDpt = Number(hasil?.total_dpt || 0);
+    const sudah = Number(hasil?.sudah_memilih || 0);
+    const belum = Math.max(0, totalDpt - sudah);
+    const partisipasi = totalDpt > 0 ? Math.round((sudah / totalDpt) * 100) : 0;
+
+    const rawKandidat = Array.isArray(hasil?.kandidat) ? hasil.kandidat : [];
+    const sortedKandidat = rawKandidat
+      .slice()
+      .sort((a, b) => Number(b.jumlah_suara || 0) - Number(a.jumlah_suara || 0));
+    const totalSuara = sortedKandidat.reduce((sum, item) => sum + Number(item.jumlah_suara || 0), 0);
+
+    const compareRowsHtml = !hasil
+      ? '<div class="empty-state">Memuat hasil akhir pemilihan...</div>'
+      : (!hasil.boleh_lihat_hasil
+          ? '<div class="empty-state">Hasil akhir pemilihan belum dipublikasikan oleh pengurus RT.</div>'
+          : (sortedKandidat.length
+              ? sortedKandidat.map((k, idx) => {
+                  const jml = Number(k.jumlah_suara || 0);
+                  const pct = totalSuara > 0 ? Math.round((jml / totalSuara) * 100) : 0;
+                  const meta = kandidatList.find((item) => Number(item.id) === Number(k.id) || Number(item.nomor_urut) === Number(k.nomor_urut));
+                  const isWinner = idx === 0 && jml > 0;
+                  return `
+                    <div class="pemilu-result-item" style="padding:0.75rem 0.85rem; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--surface);">
+                      <div style="display:flex; align-items:center; gap:0.75rem; margin-bottom:0.5rem;">
+                        ${meta?.foto_url
+                          ? `<img src="${escapeHtml(meta.foto_url)}" alt="${escapeHtml(k.nama_lengkap)}" style="width:44px; height:44px; border-radius:10px; object-fit:cover; object-position:top center; flex-shrink:0; border:1px solid var(--border);" />`
+                          : `<div style="width:44px; height:44px; border-radius:10px; background:var(--surface-muted); color:var(--text-muted); font-weight:800; font-size:0.9rem; display:flex; align-items:center; justify-content:center; flex-shrink:0; border:1px solid var(--border);">${escapeHtml(getPemiluInitials(k.nama_lengkap))}</div>`}
+                        <div style="flex:1; min-width:0;">
+                          <div style="display:flex; align-items:center; gap:0.4rem; flex-wrap:wrap;">
+                            <strong style="font-size:0.95rem; color:var(--text);">#${escapeHtml(String(k.nomor_urut))} ${escapeHtml(k.nama_lengkap)}</strong>
+                            ${isWinner ? '<span class="badge badge-green">Suara Terbanyak</span>' : ''}
+                          </div>
+                          <div style="font-size:0.8rem; color:var(--text-muted); margin-top:0.1rem;">${jml} suara (${pct}%)</div>
+                        </div>
+                        <div style="font-size:1.1rem; font-weight:800; color:var(--primary);">${pct}%</div>
+                      </div>
+                      <div class="polling-bar-track">
+                        <div class="polling-bar-fill" style="width:${pct}%;"></div>
+                      </div>
+                    </div>
+                  `;
+                }).join('')
+              : '<div class="empty-state">Belum ada data kandidat untuk ditampilkan.</div>'));
+
+    container.innerHTML = `
+      <div class="pemilu-hero">
+        <div class="pemilu-hero-top">
+          <div>
+            <span class="pemilu-status-pill selesai">Selesai</span>
+            <div class="pemilu-hero-title">${escapeHtml(judulHasil)}</div>
+            <div style="font-size:0.84rem; color:var(--text-muted); margin-top:0.2rem;">
+              ${escapeHtml(periode.judul || 'Pemilihan Ketua RT 01 RW 06 Kelurahan Tunggorono')}
+            </div>
+          </div>
+        </div>
+        <div class="pemilu-hero-meta">
+          <span><strong>Mulai:</strong> ${formatPemiluDateTime(periode.mulai_at)}</span>
+          <span><strong>Selesai:</strong> ${formatPemiluDateTime(periode.selesai_at)}</span>
+          <span><strong>Lokasi:</strong> ${escapeHtml(periode.lokasi || 'Portal RT')}</span>
+        </div>
+      </div>
+
+      ${hasil && hasil.boleh_lihat_hasil ? `
+        <div class="pemilu-admin-stats" style="margin-bottom:1.1rem;">
+          <div class="pemilu-admin-stat"><div class="pemilu-admin-stat-val">${totalDpt}</div><div class="pemilu-admin-stat-lbl">Total Pemilih (DPT)</div></div>
+          <div class="pemilu-admin-stat"><div class="pemilu-admin-stat-val">${sudah}</div><div class="pemilu-admin-stat-lbl">Sudah Memilih</div></div>
+          <div class="pemilu-admin-stat"><div class="pemilu-admin-stat-val">${belum}</div><div class="pemilu-admin-stat-lbl">Belum Memilih</div></div>
+          <div class="pemilu-admin-stat"><div class="pemilu-admin-stat-val">${partisipasi}%</div><div class="pemilu-admin-stat-lbl">Partisipasi</div></div>
+        </div>
+      ` : ''}
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Perbandingan Jumlah Pemilih</div>
+            <div class="card-subtitle">${hasil && hasil.boleh_lihat_hasil ? `Total suara masuk: ${totalSuara} suara • Diurutkan dari perolehan tertinggi` : 'Rekap akhir perolehan suara masing-masing kandidat'}</div>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="pemilu-result-box" style="gap:0.75rem;">${compareRowsHtml}</div>
+        </div>
+      </div>
+    `;
+
+    if (currentPage === 'pemilu') {
+      const prevHasil = pemiluPublicHasilCache;
+      fetchPemiluHasilIfNeeded(periode).then((res) => {
+        if (res && currentPage === 'pemilu' && res !== prevHasil) {
+          renderPemilu();
+        }
+      });
+    }
+    return;
+  }
+
+  const voterBannerHtml = voterSession && (effectiveStatus === 'sosialisasi' || effectiveStatus === 'berlangsung')
     ? `
       <div class="card" style="margin-bottom:1.1rem; border-color:rgba(15,118,110,0.32);">
         <div class="card-body" style="display:flex; justify-content:space-between; align-items:center; gap:0.75rem; flex-wrap:wrap; padding:0.85rem 1.1rem;">
@@ -2824,15 +3138,21 @@ window.openModalPilihKandidat = function (id) {
   const tokenInput = document.getElementById('inputTokenPemilu');
   if (tokenInput) {
     tokenInput.value = voterSession.kodeToken;
-    tokenInput.readOnly = true;
+  }
+  const tokenInfo = document.getElementById('pilihKandidatTokenInfo');
+  if (tokenInfo) {
+    tokenInfo.textContent = `Token pemilih: ${voterSession.kodeToken}`;
   }
   const errEl = document.getElementById('pilihKandidatError');
   errEl.style.display = 'none';
   errEl.textContent = '';
   document.getElementById('pilihKandidatSummary').innerHTML = `
-    <div style="font-size:0.78rem; color:var(--text-muted); margin-bottom:0.2rem;">Anda akan memilih:</div>
-    <div style="font-size:1rem; font-weight:800; color:var(--text);">No. Urut ${k.nomor_urut} — ${escapeHtml(k.nama_lengkap)}</div>
+    Apakah Anda yakin untuk memilih kandidat<br />
+    <strong style="display:inline-block; margin-top:0.3rem; font-size:1rem; color:var(--text);">No. Urut ${escapeHtml(String(k.nomor_urut))} — ${escapeHtml(k.nama_lengkap)}</strong>?<br />
+    <span style="display:inline-block; margin-top:0.4rem; font-size:0.8rem; color:var(--text-muted);">Pilihan bersifat <strong>final, rahasia, dan tidak dapat diubah</strong> setelah dikirim.</span>
   `;
+  const btn = document.getElementById('btnSubmitVotePemilu');
+  if (btn) btn.textContent = 'Ya, Yakin Pilih';
   openModal('modalPilihKandidat');
 };
 
@@ -2887,7 +3207,7 @@ document.addEventListener('DOMContentLoaded', () => {
         errEl.style.display = 'block';
       } finally {
         btn.disabled = false;
-        btn.textContent = 'Kirim Suara Final';
+        btn.textContent = 'Ya, Yakin Pilih';
       }
     });
   }

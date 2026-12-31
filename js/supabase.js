@@ -90,7 +90,22 @@ async function compressMediaFile(file) {
   };
 }
 
+const ALLOWED_UPLOAD_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'application/pdf',
+]);
+const ALLOWED_UPLOAD_EXT = /\.(jpe?g|png|webp|gif|pdf)$/i;
+
 async function uploadMedia(folder, file) {
+  if (!file) throw new Error('File tidak ditemukan.');
+  const mime = (file.type || '').toLowerCase();
+  const name = file.name || '';
+  if ((mime && !ALLOWED_UPLOAD_TYPES.has(mime)) || (!mime && !ALLOWED_UPLOAD_EXT.test(name))) {
+    throw new Error('Format file tidak didukung. Gunakan JPG, PNG, WebP, GIF, atau PDF.');
+  }
   const { file: optimizedFile } = await compressMediaFile(file);
   const safeName = `${Date.now()}-${optimizedFile.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
   const path = `${folder}/${safeName}`;

@@ -298,7 +298,7 @@ async function fetchPublicState() {
     safeQuery(() => sb.from('faq').select('*').eq('aktif', true).order('urutan', { ascending: true }).order('id', { ascending: true }), []),
     safeQuery(() => sb.from('polling').select('*').order('created_at', { ascending: false }).order('id', { ascending: false }), []),
     safeQuery(() => sb.from('polling_suara').select('*').order('created_at', { ascending: true }).order('id', { ascending: true }), []),
-    safeQuery(() => sb.from('pemilu_periode').select('*').eq('is_aktif', true).order('id', { ascending: false }), []),
+    safeQuery(() => sb.from('pemilu_periode').select('*').order('id', { ascending: false }), []),
     safeQuery(() => sb.from('pemilu_kandidat').select('*').order('nomor_urut', { ascending: true }), []),
     safeQuery(() => sb.rpc('get_statistik_warga'), null),
     safeQuery(() => sb.rpc('get_direktori_warga'), []),
@@ -478,7 +478,7 @@ function syncMySuratHistoryFromRows(remoteRows) {
     const match = remoteRows.find(
       (r) =>
         (r.id && localItem.id && r.id === localItem.id) ||
-        (r.nomor === localItem.nomor && r.nik === localItem.nik)
+        (r.nomor && r.nomor === localItem.nomor && (!r.nik || r.nik === localItem.nik))
     );
     if (match && (match.status !== localItem.status || match.id !== localItem.id)) {
       changed = true;
@@ -873,26 +873,6 @@ function formatNomorSurat(seqNum) {
   return `${numStr}/RT01-RW06/${roman}/${now.getFullYear()}`;
 }
 
-async function allocateNextSuratNomor(fallbackSeq = 1) {
-  let currentSeq = Number(fallbackSeq) || 1;
-  try {
-    const { data } = await sb
-      .from('pengaturan')
-      .select('value')
-      .eq('key', 'surat_next_number')
-      .maybeSingle();
-    if (data && data.value) {
-      currentSeq = Number(data.value) || currentSeq;
-    }
-    await sb
-      .from('pengaturan')
-      .upsert({ key: 'surat_next_number', value: String(currentSeq + 1) }, { onConflict: 'key' });
-  } catch (err) {
-    console.warn('Gagal memperbarui nomor urut surat:', err);
-  }
-  return { nomor: formatNomorSurat(currentSeq), nextSeq: currentSeq + 1 };
-}
-
 function formatTanggal(iso) {
   if (!iso) return '-';
   const d = new Date(iso);
@@ -1117,21 +1097,33 @@ function previewLampiran(urlOrDataUrl, fileName, title) {
     ? dataUrlToBlobUrl(urlOrDataUrl)
     : urlOrDataUrl;
 
+  const isSafeUrl =
+    /^https?:\/\//i.test(viewUrl) ||
+    viewUrl.startsWith('blob:') ||
+    /^data:(image\/(jpeg|jpg|png|webp|gif)|application\/pdf);base64,/i.test(viewUrl);
+  if (!isSafeUrl) {
+    bodyEl.innerHTML = '<div style="text-align:center; padding:1rem; color:var(--text-muted);">URL lampiran tidak valid atau tidak didukung.</div>';
+    downloadBtn.removeAttribute('href');
+    openModal('modalLampiran');
+    return;
+  }
+  const safeViewUrl = escapeHtml(viewUrl);
+
   downloadBtn.href = viewUrl;
   downloadBtn.download = fileName || (isPdf ? 'lampiran-surat.pdf' : 'lampiran-surat.jpg');
 
   if (isPdf) {
-    const iframeSrc = `${viewUrl}#navpanes=0&view=FitH`;
+    const iframeSrc = `${safeViewUrl}#navpanes=0&view=FitH`;
     bodyEl.innerHTML = `
       <div style="display:flex; flex-direction:column; gap:0.75rem;">
         <iframe src="${iframeSrc}" style="width:100%; height:62vh; border:1px solid var(--border); border-radius:8px; background:#fff;"></iframe>
         <div style="font-size:0.82rem; color:var(--text-muted); text-align:center;">
-          Jika pratinjau PDF tidak tampil di browser Anda, silakan tekan <a href="${viewUrl}" target="_blank" rel="noopener" style="color:var(--primary); font-weight:700; text-decoration:underline;">Buka di Tab Baru</a> atau tombol <strong>Download</strong>.
+          Jika pratinjau PDF tidak tampil di browser Anda, silakan tekan <a href="${safeViewUrl}" target="_blank" rel="noopener" style="color:var(--primary); font-weight:700; text-decoration:underline;">Buka di Tab Baru</a> atau tombol <strong>Download</strong>.
         </div>
       </div>
     `;
   } else {
-    bodyEl.innerHTML = `<div style="text-align:center;"><img src="${viewUrl}" alt="${escapeHtml(fileName || 'Surat')}" style="max-width:100%; max-height:65vh; border-radius:8px; border:1px solid var(--border);" /></div>`;
+    bodyEl.innerHTML = `<div style="text-align:center;"><img src="${safeViewUrl}" alt="${escapeHtml(fileName || 'Surat')}" style="max-width:100%; max-height:65vh; border-radius:8px; border:1px solid var(--border);" /></div>`;
   }
   openModal('modalLampiran');
 }

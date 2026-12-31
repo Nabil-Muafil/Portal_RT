@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css" />
-  <link rel="stylesheet" href="css/style.css?v=18" />
+  <link rel="stylesheet" href="css/style.css?v=19" />
   <script>try{var t=localStorage.getItem('rt01_theme_v1')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 </head>
 <body>
@@ -466,7 +466,7 @@
                   </div>
                   <div class="form-group">
                     <label for="pemiluMasaJabatan">Masa Jabatan</label>
-                    <input type="text" id="pemiluMasaJabatan" class="input-control" placeholder="Contoh: 2027 - 2030" />
+                    <input type="text" id="pemiluMasaJabatan" class="input-control" placeholder="Contoh: 2027 - 2030" inputmode="numeric" />
                   </div>
                   <div class="form-group">
                     <label for="pemiluLokasi">Lokasi / Media Voting</label>
@@ -488,11 +488,11 @@
                   </div>
                   <div class="form-group">
                     <label for="pemiluMulaiAt">Jadwal Mulai Pencoblosan</label>
-                    <input type="text" id="pemiluMulaiAt" class="input-control" placeholder="dd/mm/yyyy HH:mm" inputmode="text" />
+                    <input type="text" id="pemiluMulaiAt" class="input-control" placeholder="dd/mm/yyyy HH:mm" inputmode="numeric" />
                   </div>
                   <div class="form-group">
                     <label for="pemiluSelesaiAt">Jadwal Selesai Pencoblosan</label>
-                    <input type="text" id="pemiluSelesaiAt" class="input-control" placeholder="dd/mm/yyyy HH:mm" inputmode="text" />
+                    <input type="text" id="pemiluSelesaiAt" class="input-control" placeholder="dd/mm/yyyy HH:mm" inputmode="numeric" />
                   </div>
                   <div class="form-group full">
                     <label for="pemiluDeskripsi">Deskripsi / Ketentuan Umum</label>
@@ -515,7 +515,10 @@
                 </div>
                 <div style="margin-top:0.9rem; display:flex; align-items:center; justify-content:space-between; gap:0.75rem; flex-wrap:wrap;">
                   <div id="pemiluH24Info" style="font-size:0.8rem; color:var(--text-muted);">Belum ada periode tersimpan.</div>
-                  <button type="submit" class="btn btn-primary" id="btnSimpanPemiluPeriode">Simpan Pengaturan Pemilu</button>
+                  <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                    <button type="button" class="btn btn-outline" id="btnResetPemiluForm">Reset Form</button>
+                    <button type="submit" class="btn btn-primary" id="btnSimpanPemiluPeriode">Simpan Pengaturan Pemilu</button>
+                  </div>
                 </div>
               </form>
             </div>
@@ -605,6 +608,22 @@
                   <tbody id="tbodyPemiluToken"></tbody>
                 </table>
               </div>
+            </div>
+          </div>
+
+          <!-- ARSIP PEMILU -->
+          <div class="card" style="margin-top:1.15rem;">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Arsip Pemilu</div>
+                <div class="card-subtitle">Rekap hasil akhir, partisipasi pemilih, dan daftar kandidat dari periode yang telah selesai</div>
+              </div>
+              <button type="button" class="btn btn-outline btn-sm btn-icon-refresh" id="btnRefreshArsipPemilu" aria-label="Refresh arsip pemilu" title="Refresh arsip pemilu">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+              </button>
+            </div>
+            <div class="card-body" id="adminPemiluArsipList">
+              <div class="empty-state">Belum ada arsip pemilu yang selesai.</div>
             </div>
           </div>
         </section>
@@ -1844,7 +1863,20 @@
             <div class="form-group full">
               <label for="kandidatFotoFile">Foto Kandidat (Upload ke portal-rt-media)</label>
               <input type="file" id="kandidatFotoFile" class="input-control" accept="image/*" />
-              <img id="kandidatFotoPreview" class="pemilu-photo-preview" src="" alt="Preview Foto" style="display:none;" />
+              <div class="pemilu-cropper-wrap" id="kandidatCropperWrap" style="display:none;">
+                <div class="pemilu-cropper-frame" id="kandidatCropperFrame" title="Geser foto untuk menyesuaikan posisi">
+                  <img id="kandidatFotoPreview" src="" alt="Preview Foto" draggable="false" />
+                </div>
+                <div class="pemilu-cropper-controls">
+                  <label class="pemilu-cropper-zoom" for="kandidatFotoZoom">
+                    <span>Zoom</span>
+                    <input type="range" id="kandidatFotoZoom" min="1" max="3" step="0.02" value="1" />
+                    <span id="kandidatFotoZoomVal">1.0x</span>
+                  </label>
+                  <button type="button" class="btn btn-outline btn-sm" id="btnResetKandidatFotoPos">Reset Posisi</button>
+                </div>
+                <div class="pemilu-cropper-hint">Geser foto dengan mouse atau sentuhan untuk menyesuaikan posisi di bingkai 4:3.</div>
+              </div>
             </div>
             <div class="form-group full">
               <label for="kandidatPengalaman">Pengalaman Organisasi / Pengurus</label>
@@ -1885,7 +1917,7 @@
   <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
   <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/id.js"></script>
   <script src="js/theme.js"></script>
-  <script src="js/store.js?v=20261230pemilu2"></script>
-  <script src="js/admin.js?v=20261231pemilu9"></script>
+  <script src="js/store.js?v=20261231pemilu3"></script>
+  <script src="js/admin.js?v=20261231pemilu16"></script>
 </body>
 </html>

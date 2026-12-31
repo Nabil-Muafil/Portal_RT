@@ -1,10 +1,12 @@
-const CACHE_NAME = 'rt01-rw06-pwa-v3';
+const CACHE_NAME = 'rt01-rw06-pwa-v5';
 const STATIC_ASSETS = [
   './',
   './index.html',
   './login.html',
   './admin.html',
+  './panduan.html',
   './css/style.css',
+  './js/theme.js',
   './js/supabase.js',
   './js/store.js',
   './js/main.js',
@@ -44,6 +46,6 @@ self.addEventListener('fetch', (event) => {
         }
         return response;
       })
-      .catch(() => caches.match(event.request))
+      .catch(() => caches.match(event.request, { ignoreSearch: true }))
   );
 });
